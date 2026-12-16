@@ -34,7 +34,7 @@ import {
   Undo2, Check, X, AlertTriangle, Search, Filter, RotateCcw, Sun, Moon, Info,
   ChevronLeft, ChevronDown, ChevronUp, FlaskConical, Link2, Unlink, Calendar,
   User, Users, Building2, Wallet, TrendingDown, Calculator, Keyboard, FileText,
-  Database, CheckCircle2, XCircle, Plus, Scissors, Globe, MessageCircle, TrendingUp, Wifi, WifiOff, Smartphone, RefreshCw, Camera, Image as ImageIcon, ListChecks, Sparkles,
+  Database, CheckCircle2, XCircle, Plus, Scissors, Globe, MessageCircle, TrendingUp, Wifi, WifiOff, Smartphone, RefreshCw, Camera, Image as ImageIcon, ListChecks, Sparkles, MapPin, BarChart3,
 } from 'lucide-react';
 import {
   ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip,
@@ -120,6 +120,24 @@ const EN = {
   "اختر: استرداد نقدي أو رصيد عند المورد": "Choose: cash refund or credit with supplier",
   "المستحقات": "Payables",
   "التكلفة المتوقعة": "Projected cost",
+  "صباح الخير": "Good morning",
+  "مساء الخير": "Good evening",
+  "علينا": "We owe",
+  "الإنجاز": "Progress",
+  "سجّل مصروف": "Add expense",
+  "عليك": "You owe",
+  "لـ": "to",
+  "طرف": "parties",
+  "أكبرهم": "largest",
+  "عدّت الميزانية بـ": "over budget by",
+  "صرفت": "You spent",
+  "في آخر 7 أيام": "in the last 7 days",
+  "أكبر صرف في": "Biggest spend in",
+  "من الإجمالي": "of total",
+  "ملاحظات ذكية": "Smart insights",
+  "آخر القيود": "Latest entries",
+  "إخفاء التفاصيل والتحليلات": "Hide details & analytics",
+  "التفاصيل والتحليلات": "Details & analytics",
   "ليل · واجهة": "Night · front",
   "ليل · ناصية": "Night · corner",
   "نهار": "Day",
@@ -3937,10 +3955,116 @@ function RecentPhotosCard() {
 }
 
 // --- 8.1 لوحة التحكم ---
+// تحية حسب الوقت
+const greeting = () => { const h = new Date().getHours(); return h < 12 ? tr('صباح الخير') : tr('مساء الخير'); };
+const daysAgoISO = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+// واجهة الرئيسية: صورة العمارة كبيرة + الرقم الأهم + 3 مؤشرات + أزرار سريعة
+function DashboardHero({ totals, pay, prog, hasTasks }) {
+  const { hc, fmt, t } = useTheme();
+  const { go } = useApp();
+  const glass = 'bg-white/10 backdrop-blur-md border border-white/15';
+  const kpis = [
+    { id: 'paid', icon: CheckCircle2, label: tr('المدفوع'), value: fmt.money(pay.paid), onClick: () => go('payables') },
+    { id: 'owed', icon: Wallet, label: tr('علينا'), value: fmt.money(pay.payables), onClick: () => go('payables'), warn: pay.payables > 0 },
+    { id: 'prog', icon: ListChecks, label: tr('الإنجاز'), value: hasTasks ? `${fmt.num(prog.overall)}%` : '—', onClick: () => go('progress') },
+  ];
+  if (hc) {
+    return (
+      <Card className="space-y-3">
+        <h1 className="text-2xl font-black">{PROJECT.name}</h1>
+        <div className={cx('text-sm font-bold', t.cardMuted)}>{tr('صافي تكلفة الاستكمال')}</div>
+        <div className="text-4xl font-black tabular-nums"><Money k={totals.net} /></div>
+        <div className="grid grid-cols-3 gap-2">{kpis.map((x) => <button key={x.id} type="button" onClick={x.onClick} className={cx('rounded-xl p-2 text-start', t.inset)}><div className="text-xs font-bold">{x.label}</div><div className="font-black tabular-nums text-sm">{x.value}</div></button>)}</div>
+        <Btn variant="primary" icon={PlusCircle} onClick={() => go('entry')}>{tr('سجّل مصروف')}</Btn>
+      </Card>
+    );
+  }
+  const side = isEN() ? 'right' : 'left';
+  return (
+    <section className="relative overflow-hidden rounded-3xl shadow-2xl border border-white/10 text-white min-h-[34rem] sm:min-h-[30rem] lg:min-h-[28rem] flex flex-col justify-end -mx-1 sm:mx-0" aria-label={PROJECT.name}>
+      <div className="absolute inset-0 hidden lg:block" aria-hidden="true" style={{ background: 'linear-gradient(135deg, #020617 0%, #0f172a 50%, #172554 100%)' }} />
+      <div className="absolute inset-0 lg:start-auto lg:w-[60%]"><BgLayers position="center 30%" /></div>
+      <div className="absolute inset-0 lg:hidden" aria-hidden="true" style={{ background: 'linear-gradient(to top, rgba(2,6,23,0.97) 0%, rgba(2,6,23,0.80) 38%, rgba(2,6,23,0.25) 68%, rgba(2,6,23,0.10) 100%)' }} />
+      <div className="absolute inset-0 hidden lg:block" aria-hidden="true" style={{ background: `linear-gradient(to ${side}, #020617 0%, #020617 38%, rgba(2,6,23,0.75) 48%, rgba(2,6,23,0.15) 66%, rgba(2,6,23,0) 80%), linear-gradient(to top, rgba(2,6,23,0.6) 0%, rgba(2,6,23,0) 40%)` }} />
+      <div className={cx('absolute top-4 start-4 rounded-full px-3 py-1.5 text-xs font-extrabold flex items-center gap-1.5', glass)}>
+        <Sparkles size={14} className="text-amber-400" aria-hidden="true" />{greeting()}
+      </div>
+      <div className="relative p-5 sm:p-7 space-y-4" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.6)' }}>
+        <div>
+          <h1 className="text-3xl sm:text-4xl font-black leading-tight">{PROJECT.name}</h1>
+          <p className="text-sm text-slate-200 mt-1 flex items-center gap-1.5"><MapPin size={14} aria-hidden="true" />{PROJECT.location}</p>
+        </div>
+        <div>
+          <div className="text-sm font-bold text-amber-400">{tr('صافي تكلفة الاستكمال')}</div>
+          <div className="text-4xl sm:text-5xl font-black tabular-nums mt-1" dir="ltr" style={{ textAlign: isEN() ? 'left' : 'right' }}><Money k={totals.net} /></div>
+        </div>
+        <div className="grid grid-cols-3 gap-2 max-w-2xl">
+          {kpis.map((x) => (
+            <button key={x.id} type="button" onClick={x.onClick} className={cx('rounded-2xl p-2.5 sm:p-3 text-start min-h-11 transition hover:bg-white/20', glass)} style={{ textShadow: 'none' }}>
+              <div className="text-[11px] sm:text-xs font-bold text-slate-200 flex items-center gap-1"><x.icon size={13} className={x.warn ? 'text-amber-400' : 'text-slate-300'} aria-hidden="true" />{x.label}</div>
+              <div className={cx('font-black tabular-nums text-sm sm:text-lg mt-0.5 truncate', x.warn && 'text-amber-300')}>{x.value}</div>
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-2" style={{ textShadow: 'none' }}>
+          <button type="button" onClick={() => go('entry')} className="min-h-12 px-5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black flex items-center gap-2 shadow-lg"><PlusCircle size={20} aria-hidden="true" />{tr('سجّل مصروف')}</button>
+          <button type="button" onClick={() => go('photos')} className={cx('min-h-12 px-4 rounded-2xl font-extrabold flex items-center gap-2 hover:bg-white/20', glass)}><Camera size={18} aria-hidden="true" />{tr('صور الموقع')}</button>
+          <button type="button" onClick={() => go('progress')} className={cx('min-h-12 px-4 rounded-2xl font-extrabold flex items-center gap-2 hover:bg-white/20', glass)}><ListChecks size={18} aria-hidden="true" />{tr('تقدم الأعمال')}</button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ملاحظات ذكية: أهم 3 حاجات تستاهل تعرفها النهارده
+function SmartInsights({ totals, pay, byPhase }) {
+  const { data, go } = useApp();
+  const { t, fmt } = useTheme();
+  const items = useMemo(() => {
+    const out = [];
+    const owing = pay.rows.filter((r) => r.balance > 0 && r.partyId).sort((a, b) => b.balance - a.balance);
+    if (owing.length) {
+      const top = data.parties.find((x) => x.id === owing[0].partyId);
+      out.push({ id: 'owe', icon: Wallet, tone: 'warn', text: `${tr('عليك')} ${fmt.money(pay.payables)} ${tr('لـ')} ${fmt.num(owing.length)} ${tr('طرف')}${top ? ` — ${tr('أكبرهم')} ${top.name}` : ''}`, go: 'payables' });
+    }
+    const over = byPhase.filter((r) => r.over > 0);
+    if (over.length) out.push({ id: 'over', icon: AlertTriangle, tone: 'bad', text: `${over[0].id} ${over[0].short}: ${tr('عدّت الميزانية بـ')} ${fmt.money(over[0].over)}`, go: 'phases' });
+    const since = daysAgoISO(7);
+    const week = sumKurush(data.entries.filter((e) => e.date >= since), signedTotal);
+    if (week > 0) out.push({ id: 'week', icon: TrendingUp, tone: 'info', text: `${tr('صرفت')} ${fmt.money(week)} ${tr('في آخر 7 أيام')}`, go: 'ledger' });
+    const topPhase = byPhase.filter((r) => r.id !== UNASSIGNED && r.net > 0).sort((a, b) => b.net - a.net)[0];
+    if (topPhase && totals.net > 0) out.push({ id: 'phase', icon: Layers, tone: 'info', text: `${tr('أكبر صرف في')} ${topPhase.id} ${topPhase.short} — ${fmt.num(Math.round((topPhase.net / totals.net) * 100))}% ${tr('من الإجمالي')}`, go: 'phases' });
+    return out.slice(0, 3);
+  }, [data, pay, byPhase, totals, fmt]);
+  if (!items.length) return null;
+  const tone = { warn: 'bg-amber-100 text-amber-800', bad: 'bg-red-100 text-red-700', info: 'bg-blue-100 text-blue-800' };
+  return (
+    <Card className="space-y-2">
+      <h3 className="font-extrabold flex items-center gap-2"><Sparkles size={18} className="text-amber-500" aria-hidden="true" />{tr('ملاحظات ذكية')}</h3>
+      <ul className="divide-y divide-slate-200">
+        {items.map((x) => (
+          <li key={x.id}>
+            <button type="button" onClick={() => go(x.go)} className="w-full min-h-12 py-2 flex items-center gap-3 text-start">
+              <span className={cx('w-9 h-9 rounded-xl flex items-center justify-center shrink-0', tone[x.tone])}><x.icon size={18} aria-hidden="true" /></span>
+              <span className="flex-1 min-w-0 text-sm font-bold">{x.text}</span>
+              <ChevronLeft size={18} className={cx('shrink-0 ltr:rotate-180', t.cardMuted)} aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 function DashboardPage() {
   const { data, go } = useApp();
   const { t, fmt } = useTheme();
+  const [showMore, setShowMore] = useState(false);
   const totals = useMemo(() => selectTotals(data.entries, data.settings), [data]);
+  const pay = useMemo(() => selectPayables(data), [data]);
+  const tasks = data.settings.tasks || [];
+  const prog = useMemo(() => selectTaskProgress(tasks), [tasks]);
   const byCat = useMemo(() => selectByCategory(data.entries), [data.entries]);
   const byPhase = useMemo(() => selectByPhase(data.entries, data.settings), [data]);
   const series = useMemo(() => selectCumulativeSeries(data.entries), [data.entries]);
@@ -3950,19 +4074,29 @@ function DashboardPage() {
 
   return (
     <div className="space-y-4">
-      <DashboardBanner action={(
-        <div className="flex flex-wrap gap-2">
-          <Btn size="sm" variant="primary" icon={Camera} onClick={() => go('photos')}>{tr('صور الموقع')}</Btn>
-          <Btn size="sm" icon={ListChecks} onClick={() => go('progress')}>{tr('تقدم الأعمال')}</Btn>
-          <Btn size="sm" icon={Pencil} onClick={() => go('settings')}>{tr("بيانات المشروع")}</Btn>
+      <DashboardHero totals={totals} pay={pay} prog={prog} hasTasks={tasks.length > 0} />
+      {data.entries.length === 0 ? (
+        <EmptyState icon={Building2} title={tr("لا توجد قيود بعد")} text={tr("ابدأ بتسجيل أول مصروف بالصوت أو بالكتابة، وستظهر الأرقام والرسوم هنا فوراً.")} onAction={() => go('entry')} />
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <SmartInsights totals={totals} pay={pay} byPhase={byPhase} />
+          <Card>
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="font-extrabold">{tr("آخر القيود")}</h3>
+              <Btn size="sm" onClick={() => go('ledger')} icon={ChevronLeft}>{tr("السجل")}</Btn>
+            </div>
+            <div className="space-y-2">{recent.slice(0, 3).map((e) => <EntryCard key={e.id} e={e} data={data} compact />)}</div>
+          </Card>
         </div>
-      )} />
-      <StatCard hero icon={Wallet} label={tr("صافي تكلفة الاستكمال")} k={totals.net} hint={tr("إجمالي المصروفات ناقص المرتجعات والخصومات")} />
-      <PaidPayablesRow />
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <ProgressSummaryCard />
-        <RecentPhotosCard />
-      </div>
+      )}
+      <RecentPhotosCard />
+      <button type="button" onClick={() => setShowMore((v) => !v)} aria-expanded={showMore}
+        className={cx('w-full min-h-12 rounded-2xl font-extrabold flex items-center justify-center gap-2', t.btnSecondary)}>
+        <BarChart3 size={18} aria-hidden="true" />{showMore ? tr('إخفاء التفاصيل والتحليلات') : tr('التفاصيل والتحليلات')}
+        <ChevronDown size={18} className={cx('transition-transform', showMore && 'rotate-180')} aria-hidden="true" />
+      </button>
+      {showMore && (
+        <div className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard icon={FileText} label={tr("إجمالي مصروفات الاستكمال")} k={totals.gross} />
         <StatCard icon={RotateCcw} label={tr("المرتجعات والخصومات")} k={totals.reductions} />
@@ -4034,14 +4168,9 @@ function DashboardPage() {
               </ResponsiveContainer>
             </div>
           </Card>
-          <Card>
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="font-extrabold">{tr("آخر 5 قيود")}</h3>
-              <Btn size="sm" onClick={() => go('ledger')} icon={ChevronLeft}>{tr("السجل")}</Btn>
-            </div>
-            <div className="space-y-2">{recent.map((e) => <EntryCard key={e.id} e={e} data={data} compact />)}</div>
-          </Card>
         </>
+      )}
+        </div>
       )}
     </div>
   );
