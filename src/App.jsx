@@ -16,6 +16,9 @@
  *   8 الصفحات
  *   9 التطبيق
  *
+ * المزامنة بين الأجهزة: Firebase (تسجيل دخول Google + Firestore بتخزين محلي يعمل أوفلاين).
+ *   ضع إعدادات مشروعك في FIREBASE_CONFIG (القسم 1). إن تُركت null يعمل التطبيق محلياً فقط.
+ *
  * المرحلة الثانية (المستحقات، التكلفة المتوقعة، PWA) تُضاف عبر:
  *   - إضافة عنصر في NAV_ITEMS + صفحة في القسم 8
  *   - رفع SCHEMA_VERSION وإضافة خطوة في migrate()
@@ -37,12 +40,24 @@ import {
   ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip,
   CartesianGrid, LineChart, Line,
 } from 'recharts';
+import { initializeApp } from 'firebase/app';
+import {
+  getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut,
+} from 'firebase/auth';
+import {
+  initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, writeBatch,
+} from 'firebase/firestore';
 
 // =============================================================================
 // 1. الثوابت والقاموس
 // =============================================================================
 
 const STORAGE_KEY = 'building-ledger-v1';
+
+/* إعدادات Firebase (من Project settings ← Your apps ← SDK setup and configuration).
+ * هذه القيم ليست سرية؛ الحماية تتم بقواعد Firestore (كل مستخدم يقرأ ويكتب بياناته فقط):
+ *   match /users/{uid}/{document=**} { allow read, write: if request.auth != null && request.auth.uid == uid; } */
+const FIREBASE_CONFIG = null;
 const SCHEMA_VERSION = 1;
 
 const PROJECT = {
@@ -1155,6 +1170,86 @@ function buildDemoData() {
 function withDemo(data) {
   const demo = buildDemoData();
   return { ...data, entries: [...demo.entries, ...data.entries], parties: [...demo.parties, ...data.parties] };
+}
+
+// --- المزامنة السحابية (Firebase) ---
+// المسار: users/{uid}/entries/{id} ، users/{uid}/parties/{id} ، users/{uid}/meta/settings
+let __fb = null;
+function getFirebase() {
+  if (!FIREBASE_CONFIG) return null;
+  if (__fb) return __fb;
+  try {
+    const app = initializeApp(FIREBASE_CONFIG);
+    let db;
+    try {
+      db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+    } catch (e) {
+      db = initializeFirestore(app, {}); // متصفح بلا IndexedDB: يعمل أونلاين فقط
+    }
+    __fb = { app, auth: getAuth(app), db };
+  } catch (e) {
+    __fb = null;
+  }
+  return __fb;
+}
+
+async function cloudSignIn() {
+  const fb = getFirebase();
+  if (!fb) return;
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  try {
+    await signInWithPopup(fb.auth, provider);
+  } catch (e) {
+    // بعض متصفحات الموبايل تمنع النوافذ المنبثقة ← تسجيل بإعادة التوجيه
+    if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/cancelled-popup-request'].includes(e && e.code)) {
+      await signInWithRedirect(fb.auth, provider);
+    } else throw e;
+  }
+}
+
+// يكتب الفرق بين حالتين فقط (إضافة/تعديل/حذف) — يحافظ على التراجع ويقلل الكتابة
+async function writeCloudDiff(uid, prev, next) {
+  const fb = getFirebase();
+  if (!fb || !uid) return;
+  const ops = [];
+  const diff = (kind, a, b) => {
+    const pa = new Map(a.map((x) => [x.id, x]));
+    const nb = new Map(b.map((x) => [x.id, x]));
+    nb.forEach((v, id) => { const old = pa.get(id); if (!old || JSON.stringify(old) !== JSON.stringify(v)) ops.push(['set', `users/${uid}/${kind}/${id}`, v]); });
+    pa.forEach((v, id) => { if (!nb.has(id)) ops.push(['del', `users/${uid}/${kind}/${id}`]); });
+  };
+  diff('entries', prev.entries, next.entries);
+  diff('parties', prev.parties, next.parties);
+  if (JSON.stringify(prev.settings) !== JSON.stringify(next.settings)) ops.push(['set', `users/${uid}/meta/settings`, { ...next.settings, schemaVersion: SCHEMA_VERSION }]);
+  for (let i = 0; i < ops.length; i += 450) {
+    const batch = writeBatch(fb.db);
+    ops.slice(i, i + 450).forEach(([op, path, v]) => {
+      const ref = doc(fb.db, path);
+      if (op === 'set') batch.set(ref, JSON.parse(JSON.stringify(v))); else batch.delete(ref);
+    });
+    await batch.commit();
+  }
+}
+
+// يشترك في بيانات المستخدم ويستدعي onData عند كل تغيير (من أي جهاز)
+function subscribeCloud(uid, onData, onStatus) {
+  const fb = getFirebase();
+  const state = { entries: null, parties: null, settings: undefined, pending: {}, fromCache: {} };
+  const emit = () => {
+    if (state.entries === null || state.parties === null || state.settings === undefined) return;
+    onData({ entries: state.entries, parties: state.parties, settings: state.settings });
+    onStatus({
+      pending: Object.values(state.pending).some(Boolean),
+      fromCache: Object.values(state.fromCache).some(Boolean),
+    });
+  };
+  const opts = { includeMetadataChanges: true };
+  const err = (e) => onStatus({ error: (e && e.code) || 'error' });
+  const u1 = onSnapshot(collection(fb.db, `users/${uid}/entries`), opts, (s) => { state.entries = s.docs.map((d) => d.data()); state.pending.e = s.metadata.hasPendingWrites; state.fromCache.e = s.metadata.fromCache; emit(); }, err);
+  const u2 = onSnapshot(collection(fb.db, `users/${uid}/parties`), opts, (s) => { state.parties = s.docs.map((d) => d.data()); state.pending.p = s.metadata.hasPendingWrites; state.fromCache.p = s.metadata.fromCache; emit(); }, err);
+  const u3 = onSnapshot(doc(fb.db, `users/${uid}/meta/settings`), opts, (s) => { state.settings = s.exists() ? s.data() : null; state.pending.s = s.metadata.hasPendingWrites; state.fromCache.s = s.metadata.fromCache; emit(); }, err);
+  return () => { u1(); u2(); u3(); };
 }
 
 // =============================================================================
@@ -2962,6 +3057,7 @@ function SettingsPage() {
   return (
     <div className="space-y-4">
       <PageHeader title="الإعدادات" icon={SettingsIcon} />
+      <AccountCard />
       <Card className="space-y-3">
         <h3 className="font-extrabold">القيمة التأسيسية</h3>
         <p className={cx('text-sm', t.cardMuted)}>قيمة الأرض والهيكل الخرساني فقط — منفصلة محاسبياً عن مصروفات الاستكمال.</p>
@@ -3104,6 +3200,79 @@ function PrintReport({ data }) {
   );
 }
 
+// --- 8.12 المزامنة: شارة الحالة، شاشة الدخول، بطاقة الحساب ---
+const AUTH_ERRORS = {
+  'auth/unauthorized-domain': 'هذا الموقع غير مضاف في Firebase ← Authentication ← Settings ← Authorized domains.',
+  'auth/popup-closed-by-user': 'تم إغلاق نافذة الدخول قبل الإكمال.',
+  'auth/network-request-failed': 'لا يوجد اتصال بالإنترنت. أول تسجيل دخول يحتاج إنترنت.',
+  'auth/operation-not-allowed': 'تسجيل الدخول بـ Google غير مفعّل في Firebase ← Authentication ← Sign-in method.',
+  'permission-denied': 'Firestore رفض الوصول — راجع قواعد الأمان (Rules).',
+};
+const authErrorText = (code) => (code ? (AUTH_ERRORS[code] || `حدث خطأ (${code}). حاول مرة أخرى.`) : null);
+
+function SyncBadge() {
+  const app = useApp();
+  if (!app || !app.cloudEnabled) return null;
+  const { cloudUid, sync } = app;
+  let label; let cls; let Icon;
+  if (!cloudUid) { label = 'على الجهاز فقط'; cls = 'bg-slate-200 text-slate-900'; Icon = Database; }
+  else if (sync.error) { label = 'خطأ مزامنة'; cls = 'bg-red-700 text-white'; Icon = AlertTriangle; }
+  else if (sync.pending || sync.fromCache) { label = 'بانتظار النت'; cls = 'bg-amber-500 text-slate-900'; Icon = RotateCcw; }
+  else { label = 'متزامن'; cls = 'bg-emerald-700 text-white'; Icon = CheckCircle2; }
+  // التباين: slate-900/slate-200 = 14.5:1، white/red-700 = 6.47:1، slate-900/amber-500 = 8.31:1، white/emerald-700 = 5.48:1
+  return <span className={cx('inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-xs font-bold whitespace-nowrap', cls)} role="status"><Icon size={12} aria-hidden="true" />{label}</span>;
+}
+
+function GateScreen({ mode, slow, error, onSignIn, onLocal }) {
+  const { t } = useTheme();
+  return (
+    <div dir="rtl" lang="ar" className={cx(t.page, 'min-h-screen w-full flex items-center justify-center p-4')} style={{ fontFamily: "'Cairo','Tajawal',system-ui,sans-serif" }}>
+      <div className={cx(t.card, 'w-full max-w-md p-6 space-y-4 text-center')}>
+        <div className={cx('mx-auto w-16 h-16 rounded-full flex items-center justify-center', t.inset)}><Building2 size={32} aria-hidden="true" /></div>
+        <h1 className="text-2xl font-black">حسابات استكمال العمارة</h1>
+        {mode === 'signin' ? (
+          <>
+            <p className={cx('text-base', t.cardMuted)}>سجّل الدخول بنفس حساب Google على الموبايل والكمبيوتر، وكل قيد تسجّله يظهر على الجهازين. التطبيق يشتغل من غير نت ويزامن أول ما النت يرجع.</p>
+            <Btn variant="primary" size="lg" icon={User} className="w-full" onClick={onSignIn}>الدخول بحساب Google</Btn>
+            <button type="button" className={cx('min-h-11 text-sm font-bold underline', t.cardMuted)} onClick={onLocal}>استخدام بدون حساب (على هذا الجهاز فقط)</button>
+          </>
+        ) : (
+          <>
+            <p className="text-base font-bold flex items-center justify-center gap-2"><RotateCcw size={18} className="animate-spin" aria-hidden="true" />جاري تحميل بياناتك…</p>
+            {slow && <p className={cx('text-sm', t.cardMuted)}>التحميل بياخد وقت أطول من المعتاد. أول فتح على أي جهاز محتاج إنترنت؛ بعد كده يشتغل أوفلاين.</p>}
+            {slow && <button type="button" className={cx('min-h-11 text-sm font-bold underline', t.cardMuted)} onClick={onLocal}>متابعة بدون مزامنة</button>}
+          </>
+        )}
+        {error && <p className={cx('rounded-xl p-3 text-sm font-bold', t.dangerBox)} role="alert">{authErrorText(error)}</p>}
+      </div>
+    </div>
+  );
+}
+
+function AccountCard() {
+  const { cloudEnabled, user, cloudUid, sync, doSignIn, doSignOut, chooseLocalOnly } = useApp();
+  const { t } = useTheme();
+  if (!cloudEnabled) return null;
+  return (
+    <Card className="space-y-3">
+      <h3 className="font-extrabold flex items-center gap-2"><Users size={18} aria-hidden="true" />المزامنة بين الأجهزة <SyncBadge /></h3>
+      {cloudUid ? (
+        <>
+          <p className="text-sm">مسجّل باسم: <span className="font-bold" dir="ltr">{user.email || user.displayName}</span></p>
+          <p className={cx('text-sm', t.cardMuted)}>افتح الموقع على أي جهاز وسجّل بنفس الحساب لتظهر نفس البيانات. القيود المسجّلة بدون نت تُرفع تلقائياً عند رجوع الاتصال.</p>
+          {sync.error && <p className={cx('text-sm font-bold', t.dangerText)}>{authErrorText(sync.error)}</p>}
+          <Btn icon={X} onClick={doSignOut}>تسجيل الخروج</Btn>
+        </>
+      ) : (
+        <>
+          <p className={cx('text-sm', t.cardMuted)}>البيانات الآن على هذا الجهاز فقط. سجّل الدخول بحساب Google لربط الموبايل والكمبيوتر؛ أول دخول يرفع بيانات هذا الجهاز للحساب.</p>
+          <Btn variant="primary" icon={User} onClick={() => { chooseLocalOnly(false); doSignIn(); }}>الدخول بحساب Google</Btn>
+        </>
+      )}
+    </Card>
+  );
+}
+
 // =============================================================================
 // 9. التطبيق
 // =============================================================================
@@ -3137,6 +3306,7 @@ export default function App() {
   useFonts();
   const [boot] = useState(() => (typeof window === 'undefined' ? { data: createEmptyData(), mode: 'memory', error: null } : loadData()));
   const [data, setData] = useState(boot.data);
+  const dataRef = useRef(boot.data);
   const [mode, setMode] = useState(boot.mode);
   const [storageMsg, setStorageMsg] = useState(boot.error || (boot.mode === 'memory' ? 'التخزين غير متاح في هذا المتصفح — البيانات في الذاكرة فقط وستضيع عند إغلاق الصفحة. صدّر نسخة احتياطية.' : null));
   const [page, setPage] = useState('dashboard');
@@ -3147,14 +3317,74 @@ export default function App() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [entryState, setEntryState] = useState({ tab: 'smart', text: '', drafts: [] });
 
-  // حفظ تلقائي عند كل تغيير
+  // --- المزامنة: undefined = جاري التحقق، null = غير مسجّل ---
+  const cloudEnabled = !!getFirebase();
+  const [user, setUser] = useState(cloudEnabled ? undefined : null);
+  const [localOnly, setLocalOnly] = useState(() => { try { return window.localStorage.getItem(`${STORAGE_KEY}-local-only`) === '1'; } catch (e) { return false; } });
+  const [cloudReady, setCloudReady] = useState(false);
+  const [sync, setSync] = useState({ pending: false, fromCache: false, error: null });
+  const [slowCloud, setSlowCloud] = useState(false);
+  const [authError, setAuthError] = useState(null);
+  const cloudUid = user && cloudReady ? user.uid : null;
+  const cloudUidRef = useRef(null);
+  cloudUidRef.current = cloudUid;
+
   useEffect(() => {
-    if (mode !== 'storage') return;
+    if (!cloudEnabled) return undefined;
+    const fb = getFirebase();
+    getRedirectResult(fb.auth).catch((e) => setAuthError(e && e.code));
+    return onAuthStateChanged(fb.auth, (u) => setUser(u || null));
+  }, [cloudEnabled]);
+
+  useEffect(() => {
+    if (!user) { setCloudReady(false); return undefined; }
+    setCloudReady(false); setSlowCloud(false);
+    const timer = setTimeout(() => setSlowCloud(true), 10000);
+    let seeded = false;
+    let lastMeta = { fromCache: true };
+    const unsub = subscribeCloud(user.uid, (cloud) => {
+      if (cloud.settings === null) {
+        // أول مرة لهذا الحساب: نرفع بيانات هذا الجهاز (التجريبية أو قيودك) — فقط بعد تأكيد الخادم أنه فارغ
+        if (lastMeta.fromCache || seeded) return;
+        seeded = true;
+        const local = dataRef.current;
+        writeCloudDiff(user.uid, { entries: [], parties: [], settings: null }, local).catch((e) => setSync((s) => ({ ...s, error: e && e.code })));
+        return;
+      }
+      clearTimeout(timer);
+      const next = migrate({ schemaVersion: SCHEMA_VERSION, entries: cloud.entries, parties: cloud.parties, settings: cloud.settings });
+      dataRef.current = next;
+      setData(next);
+      setCloudReady(true);
+    }, (st) => {
+      if (st.error) { setSync((s) => ({ ...s, error: st.error })); return; }
+      lastMeta = st;
+      setSync({ pending: st.pending, fromCache: st.fromCache, error: null });
+    });
+    return () => { clearTimeout(timer); unsub(); };
+  }, [user]);
+
+  // حفظ محلي عند كل تغيير (في الوضع المحلي فقط؛ السحابة لها تخزينها الأوفلاين)
+  useEffect(() => {
+    if (mode !== 'storage' || cloudUid) return;
     if (!saveData(data)) {
       setMode('memory');
       setStorageMsg('تعذّر الحفظ على الجهاز (المساحة ممتلئة أو التخزين معطّل) — البيانات في الذاكرة فقط. صدّر نسخة احتياطية.');
     }
-  }, [data, mode]);
+  }, [data, mode, cloudUid]);
+
+  const applyData = (prev, next) => {
+    dataRef.current = next;
+    setData(next);
+    if (cloudUidRef.current) writeCloudDiff(cloudUidRef.current, prev, next).catch((e) => setSync((s) => ({ ...s, error: (e && e.code) || 'error' })));
+  };
+  const doSignIn = () => { setAuthError(null); cloudSignIn().catch((e) => setAuthError(e && e.code)); };
+  const doSignOut = () => {
+    const fb = getFirebase();
+    if (!fb) return;
+    signOut(fb.auth).then(() => { const local = loadData().data; dataRef.current = local; setData(local); });
+  };
+  const chooseLocalOnly = (v) => { setLocalOnly(v); try { window.localStorage.setItem(`${STORAGE_KEY}-local-only`, v ? '1' : '0'); } catch (e) { /* تجاهل */ } };
 
   const hc = !!data.settings.highContrast;
   const numerals = data.settings.numerals;
@@ -3175,16 +3405,15 @@ export default function App() {
   const notify = (message) => setToast({ id: uid('t'), message, undo: false });
   // كل تغيير يمرّ من هنا ويحفظ لقطة للتراجع
   const mutate = (fn, message, { undoable = true } = {}) => {
-    setData((prev) => {
-      const next = fn(prev);
-      if (next === prev) return prev;
-      undoRef.current = prev;
-      return next;
-    });
+    const prev = dataRef.current;
+    const next = fn(prev);
+    if (next === prev) return;
+    undoRef.current = prev;
+    applyData(prev, next);
     if (message) setToast({ id: uid('t'), message, undo: undoable });
   };
   const undo = () => {
-    if (undoRef.current) { setData(undoRef.current); undoRef.current = null; }
+    if (undoRef.current) { applyData(dataRef.current, undoRef.current); undoRef.current = null; }
     setToast(null);
   };
 
@@ -3229,7 +3458,7 @@ export default function App() {
   }, 'تم مسح البيانات التجريبية');
   const clearAll = () => mutate(() => createEmptyData(), 'تم مسح كل البيانات');
   const restoreData = (d) => mutate(() => migrate(d), 'تمت استعادة النسخة الاحتياطية');
-  const updateParty = (id, patch) => setData((d) => ({ ...d, parties: d.parties.map((p) => (p.id === id ? { ...p, ...patch } : p)) }));
+  const updateParty = (id, patch) => mutate((d) => ({ ...d, parties: d.parties.map((p) => (p.id === id ? { ...p, ...patch } : p)) }), null);
   const deleteParty = (id) => mutate((d) => ({ ...d, parties: d.parties.filter((p) => p.id !== id) }), 'تم حذف الطرف');
 
   const openEdit = (e) => setEditEntry(e);
@@ -3253,7 +3482,7 @@ export default function App() {
   };
 
   const appValue = {
-    data, mode, go, notify, entryState, setEntryState, speech, commitDraft, addEntry, updateEntry,
+    data, mode, go, notify, cloudEnabled, user, cloudUid, sync, doSignIn, doSignOut, chooseLocalOnly, entryState, setEntryState, speech, commitDraft, addEntry, updateEntry,
     openEdit, openReduce, requestDelete, updateSettings, clearDemo, clearAll, restoreData, updateParty, deleteParty,
   };
   const current = page === 'more' ? MORE_ITEM : (NAV_ITEMS.find((n) => n.id === page) || NAV_ITEMS[0]);
@@ -3261,6 +3490,20 @@ export default function App() {
   const barItems = [...NAV_ITEMS.filter((n) => n.mobile === 'bar'), MORE_ITEM];
   const inMore = NAV_ITEMS.some((n) => n.id === page && n.mobile === 'more') || page === 'more';
   const deps = deleteTarget ? data.entries.filter((e) => e.linkedEntryId === deleteTarget.id) : [];
+
+  const needsAuth = cloudEnabled && !localOnly && user === null;
+  const loadingCloud = cloudEnabled && ((user === undefined && !localOnly) || (user && !cloudReady));
+  if (needsAuth || loadingCloud) {
+    return (
+      <ThemeCtx.Provider value={theme}>
+        <style>{GLOBAL_CSS}</style>
+        <GateScreen
+          mode={needsAuth ? 'signin' : 'loading'} slow={slowCloud} error={authError || sync.error}
+          onSignIn={doSignIn} onLocal={() => { if (user) doSignOut(); chooseLocalOnly(true); }}
+        />
+      </ThemeCtx.Provider>
+    );
+  }
 
   return (
     <ThemeCtx.Provider value={theme}>
@@ -3271,6 +3514,7 @@ export default function App() {
           <aside className={cx('hidden lg:flex fixed top-0 right-0 bottom-0 w-64 flex-col z-30 border-l', t.nav, t.navBorder)}>
             <div className="p-5">
               <div className="font-black text-lg leading-tight">حسابات العمارة</div>
+              <div className="mt-2"><SyncBadge /></div>
               <div className="text-xs mt-1">{PROJECT.location}</div>
             </div>
             <nav className="flex-1 px-3 space-y-1 overflow-y-auto" aria-label="القائمة الرئيسية">
@@ -3290,7 +3534,7 @@ export default function App() {
             {/* ترويسة الموبايل */}
             <header className={cx('lg:hidden sticky top-0 z-20 flex items-center justify-between gap-2 px-3 py-2 border-b', t.nav, t.navBorder)}>
               <div className="min-w-0">
-                <div className="font-black leading-tight">حسابات العمارة</div>
+                <div className="font-black leading-tight flex items-center gap-2">حسابات العمارة <SyncBadge /></div>
                 <div className="text-xs truncate">صافي الاستكمال: <span className="font-bold tabular-nums">{theme.fmt.money(selectTotals(data.entries, data.settings).net)}</span></div>
               </div>
               <button type="button" onClick={() => updateSettings({ highContrast: !hc })} className={cx('min-h-11 min-w-11 px-3 rounded-xl flex items-center gap-1 font-bold text-sm shrink-0', t.navActive)} aria-label={hc ? 'الوضع العادي' : 'وضع الإضاءة العالية'}>
