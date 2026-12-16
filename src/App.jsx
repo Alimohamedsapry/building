@@ -57,7 +57,14 @@ const STORAGE_KEY = 'building-ledger-v1';
 /* إعدادات Firebase (من Project settings ← Your apps ← SDK setup and configuration).
  * هذه القيم ليست سرية؛ الحماية تتم بقواعد Firestore (كل مستخدم يقرأ ويكتب بياناته فقط):
  *   match /users/{uid}/{document=**} { allow read, write: if request.auth != null && request.auth.uid == uid; } */
-const FIREBASE_CONFIG = null;
+const FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyDrhmpQtuo5JesmF5OK2QE9hJPV8LCTL8Q',
+  authDomain: 'building-ledger-db681.firebaseapp.com',
+  projectId: 'building-ledger-db681',
+  storageBucket: 'building-ledger-db681.firebasestorage.app',
+  messagingSenderId: '756591541157',
+  appId: '1:756591541157:web:1cca3ce2effdefe755c64c',
+};
 const SCHEMA_VERSION = 1;
 
 const PROJECT = {
