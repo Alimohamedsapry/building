@@ -34,7 +34,7 @@ import {
   Undo2, Check, X, AlertTriangle, Search, Filter, RotateCcw, Sun, Moon, Info,
   ChevronLeft, ChevronDown, ChevronUp, FlaskConical, Link2, Unlink, Calendar,
   User, Users, Building2, Wallet, TrendingDown, Calculator, Keyboard, FileText,
-  Database, CheckCircle2, XCircle, Plus, Scissors,
+  Database, CheckCircle2, XCircle, Plus, Scissors, Globe,
 } from 'lucide-react';
 import {
   ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip,
@@ -52,7 +52,508 @@ import {
 // 1. الثوابت والقاموس
 // =============================================================================
 
+/* ---- اللغة (عربي / English) ----
+ * النصوص في الكود بالعربي، و tr() يترجمها للإنجليزي وقت العرض لو اللغة en.
+ * البيانات المخزّنة (الأصناف، الوحدات، الملاحظات) تفضل كما هي — الترجمة للعرض فقط.
+ * المحلّل الذكي يفهم العامية المصرية في اللغتين. */
+let LANG = 'ar';
+const isEN = () => LANG === 'en';
+const AR_RE = /[؀-ۿ]/;
+// جمل فيها أرقام أو أسماء متغيرة — تُترجم بنمط
+const EN_PATTERNS = [
+  [/^القيد (\d+): (.+)$/, (m) => `Entry ${m[1]}: ${tr(m[2])}`],
+  [/^الطرف (\d+): (.+)$/, (m) => `Party ${m[1]}: ${tr(m[2])}`],
+  [/^نسخة الملف \((.+)\) أحدث من التطبيق \((.+)\)$/, (m) => `File version (${m[1]}) is newer than the app (${m[2]})`],
+  [/^الكمية أكبر من كل الأرصدة المتاحة \(ينقص (\S+) (.+)\)$/, (m) => `The quantity exceeds all available balances (short by ${m[1]} ${tr(m[2])})`],
+  [/^الكمية أكبر من رصيد هذا القيد \((\S+) (.+)\)$/, (m) => `The quantity exceeds this entry's balance (${m[1]} ${tr(m[2])})`],
+  [/^القيمة \((.+)\) تتجاوز الرصيد المتبقي للقيد \((.+)\)$/, (m) => `The value (${tr(m[1])}) exceeds the entry's remaining balance (${tr(m[2])})`],
+  [/^كمية المرتجع \((.+)\) تتجاوز الكمية المتاحة \((\S+) (.+)\)$/, (m) => `Return quantity (${m[1]}) exceeds the available quantity (${m[2]} ${tr(m[3])})`],
+  [/^خصم فوري على: (.+)$/, (m) => `Instant discount on: ${m[1]}`],
+  [/^جزء (\d+) من (\d+)$/, (m) => `Part ${m[1]} of ${m[2]}`],
+  [/^(.*\d) ج\.م$/, (m) => `${m[1]} EGP`],
+];
+function tr(s) {
+  if (LANG !== 'en' || typeof s !== 'string' || !AR_RE.test(s)) return s;
+  const hit = EN[s];
+  if (hit !== undefined) return hit;
+  for (const [re, fn] of EN_PATTERNS) { const m = s.match(re); if (m) return fn(m); }
+  // قوائم مجمّعة ("أ · ب" أو "أ — ب") تُترجم جزءاً جزءاً
+  if (/ · | — /.test(s)) return s.split(/( · | — )/).map((x) => (/^ [·—] $/.test(x) ? x : tr(x))).join('');
+  return s;
+}
+function setLanguage(lang) {
+  LANG = lang === 'en' ? 'en' : 'ar';
+  UNASSIGNED_LABEL = tr('غير مُخصَّص');
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = LANG === 'en' ? 'en' : 'ar';
+    document.documentElement.dir = LANG === 'en' ? 'ltr' : 'rtl';
+  }
+}
+
+const EN = {
+  "الكمية أكبر من كل الأرصدة المتاحة (ينقص": "The quantity exceeds all available balances (short by",
+  "الكمية أكبر من رصيد هذا القيد": "The quantity exceeds this entry's balance",
+  "نسخة الملف": "File version",
+  "أحدث من التطبيق": "is newer than the app",
+  "القيد": "Entry",
+  "غير صالح": "invalid",
+  "بلا معرّف": "missing id",
+  "معرّف مكرر": "duplicate id",
+  "نوع غير معروف": "unknown type",
+  "فئة غير معروفة": "unknown category",
+  "مرحلة غير معروفة": "unknown phase",
+  "الإجمالي يجب أن يكون عدداً صحيحاً بالقروش": "total must be an integer in piastres",
+  "تاريخ غير صالح": "invalid date",
+  "مرتبط بقيد غير موجود": "linked to a missing entry",
+  "الطرف": "Party",
+  "بيانات ناقصة": "incomplete data",
+  "القيمة": "Value",
+  "تتجاوز الرصيد المتبقي للقيد": "exceeds the entry's remaining balance",
+  "كمية المرتجع": "Return quantity",
+  "تتجاوز الكمية المتاحة": "exceeds the available quantity",
+  "خصم فوري على": "Instant discount on",
+  "جزء": "Part",
+  "من": "of",
+  "أضف أول قيد": "Add first entry",
+  "إغلاق": "Close",
+  "تأكيد": "Confirm",
+  "إلغاء": "Cancel",
+  "غير مؤكد": "Unconfirmed",
+  "بدون": "None",
+  "؟": "?",
+  "اقتراح": "Suggestion",
+  "القيد سيظهر في بند \"غير مُخصَّص\"": "The entry will appear under \"Unassigned\"",
+  "تراجع": "Undo",
+  "تم رفض إذن الميكروفون. افتح إعدادات المتصفح واسمح للموقع باستخدام الميكروفون.": "Microphone permission was denied. Open browser settings and allow this site to use the microphone.",
+  "خدمة التعرّف على الصوت غير مسموحة في هذا المتصفح. استخدم ميكروفون لوحة مفاتيح الموبايل.": "Speech recognition isn't allowed in this browser. Use your phone keyboard's microphone.",
+  "لم نسمع أي صوت. قرّب الموبايل من فمك واضغط الميكروفون مرة أخرى.": "We didn't hear anything. Hold the phone closer and tap the microphone again.",
+  "التعرّف على الصوت يحتاج اتصال إنترنت. اكتب القيد يدوياً أو استخدم ميكروفون لوحة المفاتيح.": "Speech recognition needs an internet connection. Type the entry or use the keyboard microphone.",
+  "لا يوجد ميكروفون متاح على هذا الجهاز.": "No microphone is available on this device.",
+  "اللغة العربية (مصر) غير مدعومة في هذا المتصفح.": "Egyptian Arabic isn't supported in this browser.",
+  "حدث خطأ في التعرّف على الصوت. حاول مرة أخرى.": "Speech recognition failed. Please try again.",
+  "تعذّر تشغيل الميكروفون. حاول مرة أخرى.": "Couldn't start the microphone. Please try again.",
+  "بدون طرف": "No party",
+  "طرف جديد…": "New party…",
+  "اسم الطرف": "Party name",
+  "إضافة": "Add",
+  "اختيار تلقائي": "Auto-selected",
+  "الرصيد": "Balance",
+  "بدون مورد": "No supplier",
+  "الكمية أكبر من مجموع الأرصدة المتاحة": "The quantity exceeds the total available balances",
+  "الكمية تتجاوز رصيد أي فاتورة منفردة — يمكن تقسيم المرتجع": "The quantity exceeds any single invoice's balance — you can split the return",
+  "سطر": "Line",
+  "مصروف": "Expense",
+  "تجاهل هذا السطر": "Discard this line",
+  "صنف غير محدد": "Unspecified item",
+  "ج.م": "EGP",
+  "ملاحظة": "Note",
+  "المبلغ المذكور يعني": "The amount means",
+  "الإجمالي": "Total",
+  "سعر الوحدة ← إجمالي": "Unit price → total",
+  "القيد المرتبط (يرث الفئة والمرحلة": "Linked entry (inherits category and phase",
+  "مرتجع": "Return",
+  "خصم": "Discount",
+  "الكمية المرتجعة": "Returned quantity",
+  "القيمة (ج.م)": "Value (EGP)",
+  "فواتير مرشحة — المعلَّمة اختيار تلقائي ويمكن تغييرها بلمسة": "Candidate invoices — the marked one is auto-selected; tap to change",
+  "تقسيم المرتجع على أكثر من فاتورة": "Split the return across several invoices",
+  "من فاتورة": "from invoice",
+  "ينقص": "Short by",
+  "لا يوجد رصيد كافٍ": "not enough balance",
+  "التقسيم مُفعَّل": "Split enabled",
+  "تقسيم المرتجع": "Split the return",
+  "اختيار القيد يدوياً": "Choose the entry manually",
+  "اختر قيد مصروف": "Choose an expense entry",
+  "اختيار قيد آخر من كل القيود": "Pick another entry from all entries",
+  "الفئة": "Category",
+  "المرحلة": "Phase",
+  "موروث من القيد": "Inherited from the entry",
+  "تاريخ الصرف": "Payment date",
+  "طرف جديد": "New party",
+  "إنشاء": "Create",
+  "تجاهل": "Ignore",
+  "جديد": "New",
+  "طرف جديد — يحتاج تأكيد": "New party — needs confirmation",
+  "تغيير": "Change",
+  "خصم فوري على الفاتورة (اختياري)": "Instant discount on the invoice (optional)",
+  "الصافي بعد الخصم": "Net after discount",
+  "يُسجَّل كقيد خصم مرتبط بهذا القيد": "Saved as a discount entry linked to this entry",
+  "الصنف": "Item",
+  "الكمية": "Quantity",
+  "الوحدة": "Unit",
+  "عامل": "Worker",
+  "سعر الوحدة": "Unit price",
+  "ملاحظات": "Notes",
+  "قبل الاعتماد": "Before approving",
+  "اعتماد": "Approve",
+  "إخفاء": "Hide",
+  "تعديل": "Edit",
+  "حفظ القيد": "Save entry",
+  "اكتب الصنف": "Enter the item",
+  "حدّد التاريخ": "Set the date",
+  "المبلغ يجب أن يكون أكبر من صفر": "The amount must be greater than zero",
+  "اختر القيد المرتبط": "Choose the linked entry",
+  "لا يمكن أن يقل الإجمالي عن مجموع المرتجعات والخصومات": "The total can't be less than the returns and discounts on it",
+  "لا يمكن أن تقل الكمية عن المرتجع منها": "The quantity can't be less than what was returned",
+  "نوع القيد": "Entry type",
+  "القيد المرتبط": "Linked entry",
+  "الرصيد المتاح": "Available balance",
+  "المرتجع والخصم يرثان فئة ومرحلة القيد": "Returns and discounts inherit the entry's category and phase",
+  "الصنف / البيان": "Item / description",
+  "مثال: طوب أحمر": "e.g. red brick",
+  "سعر الوحدة (ج.م)": "Unit price (EGP)",
+  "الإجمالي (ج.م)": "Total (EGP)",
+  "قيمة الخصم (ج.م)": "Discount amount (EGP)",
+  "الطرف (مورد / مقاول / عامل)": "Party (supplier / contractor / worker)",
+  "خصم فوري (اختياري)": "Instant discount (optional)",
+  "تجريبي": "Demo",
+  "مرتبط بـ": "Linked to",
+  "عليه مرتجعات/خصومات": "Has returns/discounts",
+  "الصافي": "Net",
+  "مرتجع/خصم": "Return/discount",
+  "حذف": "Delete",
+  "الرئيسية": "Home",
+  "إدخال": "Entry",
+  "السجل": "Ledger",
+  "المراحل": "Phases",
+  "المواد": "Materials",
+  "العمالة": "Labor",
+  "النثريات": "Misc",
+  "التصدير والنسخ الاحتياطي": "Export & backup",
+  "الإعدادات": "Settings",
+  "المزيد": "More",
+  "م": "M",
+  "ألف": "K",
+  "غير مُخصَّص": "Unassigned",
+  "لوحة التحكم": "Dashboard",
+  "بيانات المشروع": "Project details",
+  "صافي تكلفة الاستكمال": "Net completion cost",
+  "إجمالي المصروفات ناقص المرتجعات والخصومات": "Total expenses minus returns and discounts",
+  "إجمالي مصروفات الاستكمال": "Total completion expenses",
+  "المرتجعات والخصومات": "Returns & discounts",
+  "القيمة التأسيسية": "Baseline value",
+  "الأرض + الهيكل الخرساني": "Land + concrete structure",
+  "القيمة التراكمية للعمارة": "Cumulative building value",
+  "التأسيسية + صافي الاستكمال": "Baseline + net completion",
+  "تكلفة الاستكمال لكل م²": "Completion cost per m²",
+  "الصافي ÷ مسطح الأدوار": "Net ÷ floor area",
+  "م²": "m²",
+  "المعادلة متطابقة": "Equation balances",
+  "لا توجد قيود بعد": "No entries yet",
+  "ابدأ بتسجيل أول مصروف بالصوت أو بالكتابة، وستظهر الأرقام والرسوم هنا فوراً.": "Record your first expense by voice or text, and the numbers and charts will appear here right away.",
+  "الصافي حسب الفئة": "Net by category",
+  "الصافي حسب المرحلة": "Net by phase",
+  "P5 تشطيب الواجهة: جنبين فقط": "P5 facade finishing: two sides only",
+  "الصرف التراكمي عبر الزمن": "Cumulative spending over time",
+  "الصافي التراكمي": "Cumulative net",
+  "آخر 5 قيود": "Last 5 entries",
+  "إدخال قيد": "Add entry",
+  "اكتب أو تكلّم بالعامية — كل سطر قيد مستقل": "Type or speak in Egyptian Arabic — one entry per line",
+  "إدخال ذكي": "Smart entry",
+  "إدخال يدوي": "Manual entry",
+  "النص": "Text",
+  "بنسمعك…": "Listening…",
+  "متصفحك لا يدعم التعرّف على الصوت داخل الصفحة. اضغط زر الميكروفون في لوحة مفاتيح الموبايل واتكلّم داخل خانة النص": "Your browser doesn't support in-page speech recognition. Tap the microphone on your phone keyboard and speak into the text box",
+  "تحليل": "Analyze",
+  "إيقاف التسجيل": "Stop recording",
+  "تسجيل بالصوت": "Record by voice",
+  "إيقاف": "Stop",
+  "تكلّم": "Speak",
+  "مسح النص": "Clear text",
+  "اعتماد الجاهز": "Approve ready",
+  "السجل العام": "General ledger",
+  "قيد": "entries",
+  "ابحث: طوب، الحاج سيد، 2100…": "Search: brick, Hajj Sayed, 2100…",
+  "بحث": "Search",
+  "فلاتر": "Filters",
+  "كل الفئات": "All categories",
+  "كل المراحل": "All phases",
+  "النوع": "Type",
+  "كل الأنواع": "All types",
+  "كل الأطراف": "All parties",
+  "من تاريخ": "From date",
+  "إلى تاريخ": "To date",
+  "مسح الفلاتر": "Clear filters",
+  "نتيجة": "results",
+  "السجل فارغ": "The ledger is empty",
+  "كل قيد تعتمده يظهر هنا مع إمكانية التعديل والحذف والمرتجع.": "Every entry you approve appears here, where you can edit, delete or return it.",
+  "لا توجد نتائج": "No results",
+  "جرّب كلمة بحث أخرى أو امسح الفلاتر.": "Try another search term or clear the filters.",
+  "مسح البحث والفلاتر": "Clear search and filters",
+  "التاريخ": "Date",
+  "صافي": "Net",
+  "مرتجع أو خصم": "Return or discount",
+  "المراحل والميزانية": "Phases & budget",
+  "الميزانية تقديرية وقابلة للتعديل": "Budgets are estimates and can be edited",
+  "إجمالي الميزانية": "Total budget",
+  "إجمالي الصافي": "Total net",
+  "واجهتين) — لا تشمل باقي الجوانب": "two facades) — other sides not included",
+  "لا توجد ميزانية": "No budget",
+  "من الميزانية": "of budget",
+  "اقتربت من الحد": "Close to the limit",
+  "تجاوز بـ": "Over by",
+  "الميزانية (ج.م)": "Budget (EGP)",
+  "حفظ": "Save",
+  "الميزانية": "Budget",
+  "تعديل الميزانية": "Edit budget",
+  "لا توجد مصروفات على المراحل": "No expenses on phases",
+  "سجّل أول قيد وحدّد مرحلته لتتابع الميزانية.": "Record your first entry and set its phase to track the budget.",
+  "لا توجد مواد مسجّلة": "No materials recorded",
+  "سجّل مشتريات الطوب والأسمنت والرمل وستُجمَّع هنا حسب الصنف.": "Record purchases of bricks, cement and sand and they'll be grouped here by item.",
+  "مجمّعة حسب الصنف مع متوسط السعر المرجّح": "Grouped by item with weighted average price",
+  "اشترينا": "Bought",
+  "متوسط سعر الوحدة": "Average unit price",
+  "الخصم والمرتجع": "Discounts & returns",
+  "متوسط سعر الوحدة (مرجّح)": "Average unit price (weighted)",
+  "رجّعنا": "Returned",
+  "المجموع": "Total",
+  "لا توجد مصنعيات أو يوميات": "No labor or daily wages",
+  "سجّل دفعات المقاولين ويوميات العمال وستُجمَّع هنا.": "Record contractor payments and daily wages and they'll be grouped here.",
+  "حسب المرحلة": "By phase",
+  "حسب المقاول / العامل": "By contractor / worker",
+  "، ": ", ",
+  "قائمة يومية مجمّعة بالتاريخ": "Daily list grouped by date",
+  "هذا الأسبوع": "This week",
+  "من السبت": "from Saturday",
+  "هذا الشهر": "This month",
+  "الإجمالي الكلي": "Grand total",
+  "لا توجد نثريات": "No misc expenses",
+  "الشاي والإكراميات والمواصلات والعدّة تظهر هنا يوماً بيوم.": "Tea, tips, transport and tools show up here day by day.",
+  "الأثر على الصافي (ج.م)": "Effect on net (EGP)",
+  "النص الأصلي": "Original text",
+  "نعم": "Yes",
+  "الملخص": "Summary",
+  "إجمالي المصروفات": "Total expenses",
+  "صافي الاستكمال": "Net completion",
+  "القيمة التراكمية": "Cumulative value",
+  "الملف ليس JSON صالحاً": "The file isn't valid JSON",
+  "تعذّرت قراءة الملف": "Couldn't read the file",
+  "ملف Excel (CSV": "Excel file (CSV",
+  "كل القيود بترميز UTF-8 مع BOM حتى يظهر العربي سليماً عند فتحه في Excel مباشرة": "All entries as UTF-8 with BOM so Arabic shows correctly when opened directly in Excel",
+  "حسابات-العمارة": "building-ledger",
+  "تم تصدير ملف CSV": "CSV file exported",
+  "تصدير CSV": "Export CSV",
+  "نسخة احتياطية كاملة (JSON": "Full backup (JSON",
+  "تشمل القيود والأطراف والإعدادات. احفظها على Google Drive أو واتساب بشكل دوري": "Includes entries, parties and settings. Save it to Google Drive or WhatsApp regularly",
+  "نسخة-احتياطية-العمارة": "building-backup",
+  "تم حفظ النسخة الاحتياطية": "Backup saved",
+  "حفظ نسخة احتياطية": "Save backup",
+  "استعادة من ملف": "Restore from file",
+  "لم تتم الاستعادة — الملف غير صالح": "Restore failed — the file is invalid",
+  "تقرير PDF": "PDF report",
+  "اطبع التقرير أو اختر \"حفظ كـ PDF\" من نافذة الطباعة: ترويسة المشروع، الملخص المالي، وجدول لكل مرحلة": "Print the report or choose \"Save as PDF\" in the print dialog: project header, financial summary, and a table per phase",
+  "طباعة التقرير": "Print report",
+  "استعادة النسخة الاحتياطية": "Restore backup",
+  "استبدال البيانات": "Replace data",
+  "سيتم استبدال كل البيانات الحالية": "All current data",
+  "قيد) بالنسخة المختارة": "entries) will be replaced by the selected backup",
+  "طرف). يُنصح بحفظ نسخة من البيانات الحالية أولاً": "parties). Saving a backup of the current data first is recommended",
+  "اختبار المحلل": "Parser tests",
+  "نجحت": "passed",
+  "فشلت": "failed",
+  "مع قيود": "with entries",
+  "فاتورتَي طوب": "two brick invoices",
+  "طوب + أسمنت": "bricks + cement",
+  "قيمة الأرض والهيكل الخرساني فقط — منفصلة محاسبياً عن مصروفات الاستكمال": "Land and concrete structure value only — kept separate from completion expenses",
+  "العرض": "Display",
+  "نوع الأرقام": "Numerals",
+  "وضع الإضاءة العالية (للشمس)": "High-contrast mode (for sunlight)",
+  "عادي": "Normal",
+  "إضاءة عالية": "High contrast",
+  "فحص سلامة الحسابات": "Accounts integrity check",
+  "التأسيسية + الصافي = التراكمية": "Baseline + net = cumulative",
+  "مجموع المراحل = الصافي": "Sum of phases = net",
+  "مجموع الفئات = الصافي": "Sum of categories = net",
+  "كل المبالغ أعداد صحيحة بالقروش": "All amounts are integer piastres",
+  "الأطراف": "Parties",
+  "لا توجد أطراف بعد — تُضاف من بطاقة التأكيد أو الإدخال اليدوي": "No parties yet — they're added from the confirmation card or manual entry",
+  "نوع الطرف": "Party type",
+  "الموبايل": "Mobile",
+  "رقم الموبايل": "Mobile number",
+  "مرتبط بقيود": "Linked to entries",
+  "البيانات": "Data",
+  "التخزين": "Storage",
+  "على هذا الجهاز (localStorage)": "On this device (localStorage)",
+  "في الذاكرة فقط — صدّر نسخة احتياطية": "In memory only — export a backup",
+  "مسح البيانات التجريبية": "Clear demo data",
+  "مسح الكل": "Clear all",
+  "أرض": "Plot",
+  "م² · الدور": "m² · Floor",
+  "تعديل القيمة التأسيسية": "Edit baseline value",
+  "تأكيد التعديل": "Confirm change",
+  "سيتم تغيير القيمة التأسيسية من": "The baseline value will change from",
+  "إلى": "to",
+  "هذا يغيّر القيمة التراكمية للعمارة ولا يمسّ مصروفات الاستكمال": "This changes the building's cumulative value and doesn't touch completion expenses",
+  "مسح التجريبي": "Clear demo",
+  "سيتم حذف القيود والأطراف التجريبية فقط. قيودك أنت لن تتأثر.": "Only demo entries and parties will be deleted. Your own entries won't be affected.",
+  "مسح كل البيانات؟": "Clear all data?",
+  "متابعة": "Continue",
+  "سيتم حذف كل القيود والأطراف وإعادة الإعدادات للوضع الافتراضي. لا يمكن التراجع بعد ذلك إلا من نسخة احتياطية.": "All entries and parties will be deleted and settings reset. This can only be undone from a backup.",
+  "تأكيد نهائي": "Final confirmation",
+  "مسح الكل نهائياً": "Clear everything permanently",
+  "اكتب \"مسح الكل\" للتأكيد": "Type \"مسح الكل\" to confirm",
+  "اكتب اسم المشروع": "Enter the project name",
+  "مساحة الدور يجب أن تكون أكبر من صفر": "Floor area must be greater than zero",
+  "عدد الأدوار يجب أن يكون أكبر من صفر": "Number of floors must be greater than zero",
+  "أضف مرحلة واحدة على الأقل": "Add at least one phase",
+  "اكتب اسم كل مرحلة": "Name every phase",
+  "تم حفظ بيانات المشروع": "Project details saved",
+  "مراحل": "phases",
+  "كل حساب له بيانات مشروعه. المساحة وعدد الأدوار يدخلان في حساب تكلفة المتر، والمراحل وكلماتها يستخدمها المحلّل الذكي لتحديد مرحلة كل قيد": "Each account has its own project. Floor area and floor count feed the cost per m², and the phases and their keywords help the smart parser pick each entry's phase",
+  "اسم المشروع": "Project name",
+  "العنوان": "Address",
+  "وصف المبنى": "Building description",
+  "مثال: أرضي + 3 أدوار": "e.g. ground + 3 floors",
+  "تفاصيل أخرى (اختياري)": "Other details (optional)",
+  "مساحة الدور (م²)": "Floor area (m²)",
+  "عدد الأدوار": "Number of floors",
+  "مساحة الأرض (م²)": "Plot area (m²)",
+  "إجمالي المسطح": "Total floor area",
+  "عليها قيود": "has entries",
+  "اسم المرحلة": "Phase name",
+  "اسم مختصر": "Short name",
+  "ملاحظة ظاهرة (اختياري)": "Visible note (optional)",
+  "مثال: جنبين فقط": "e.g. two sides only",
+  "كلمات تدل على المرحلة (مفصولة بفاصلة)": "Words that indicate this phase (comma-separated)",
+  "القاموس الافتراضي مُفعَّل — عدّله لتخصيصه": "Built-in dictionary active — edit to customize",
+  "مثال: سباكة، مواسير، خلاطات": "e.g. plumbing, pipes, mixers",
+  "إضافة مرحلة": "Add phase",
+  "حفظ بيانات المشروع": "Save project details",
+  "إلغاء التعديل": "Discard changes",
+  "تقرير حسابات": "Accounts report",
+  "الدور": "Floor",
+  "م² · أرض": "m² · Plot",
+  "تاريخ الطباعة": "Printed on",
+  "الملخص المالي": "Financial summary",
+  "القيمة التأسيسية (الأرض + الهيكل)": "Baseline value (land + structure)",
+  "من ميزانية": "of budget",
+  "هذا الموقع غير مضاف في Firebase ← Authentication ← Settings ← Authorized domains.": "This site isn't added in Firebase → Authentication → Settings → Authorized domains.",
+  "تم إغلاق نافذة الدخول قبل الإكمال.": "The sign-in window was closed before finishing.",
+  "لا يوجد اتصال بالإنترنت. أول تسجيل دخول يحتاج إنترنت.": "No internet connection. The first sign-in needs internet.",
+  "تسجيل الدخول بـ Google غير مفعّل في Firebase ← Authentication ← Sign-in method.": "Google sign-in isn't enabled in Firebase → Authentication → Sign-in method.",
+  "Firestore رفض الوصول — راجع قواعد الأمان (Rules).": "Firestore denied access — check the security rules.",
+  "حدث خطأ": "An error occurred",
+  "حاول مرة أخرى": "Please try again",
+  "على الجهاز فقط": "This device only",
+  "خطأ مزامنة": "Sync error",
+  "بانتظار النت": "Waiting for internet",
+  "متزامن": "Synced",
+  "حسابات استكمال العمارة": "Building Completion Accounts",
+  "سجّل الدخول بنفس حساب Google على الموبايل والكمبيوتر، وكل قيد تسجّله يظهر على الجهازين. التطبيق يشتغل من غير نت ويزامن أول ما النت يرجع": "Sign in with the same Google account on your phone and computer, and every entry shows up on both. The app works offline and syncs as soon as you're back online",
+  "الدخول بحساب Google": "Sign in with Google",
+  "استخدام بدون حساب (على هذا الجهاز فقط": "Use without an account (this device only",
+  "جاري تحميل بياناتك…": "Loading your data…",
+  "التحميل بياخد وقت أطول من المعتاد. أول فتح على أي جهاز محتاج إنترنت؛ بعد كده يشتغل أوفلاين": "Loading is taking longer than usual. The first open on any device needs internet; after that it works offline",
+  "متابعة بدون مزامنة": "Continue without sync",
+  "المزامنة بين الأجهزة": "Sync across devices",
+  "مسجّل باسم": "Signed in as",
+  "افتح الموقع على أي جهاز وسجّل بنفس الحساب لتظهر نفس البيانات. القيود المسجّلة بدون نت تُرفع تلقائياً عند رجوع الاتصال": "Open the site on any device and sign in with the same account to see the same data. Entries recorded offline upload automatically when you reconnect",
+  "تسجيل الخروج": "Sign out",
+  "البيانات الآن على هذا الجهاز فقط. سجّل الدخول بحساب Google لربط الموبايل والكمبيوتر؛ أول دخول يرفع بيانات هذا الجهاز للحساب": "Data is on this device only. Sign in with Google to link your phone and computer; the first sign-in uploads this device's data to your account",
+  "التخزين غير متاح في هذا المتصفح — البيانات في الذاكرة فقط وستضيع عند إغلاق الصفحة. صدّر نسخة احتياطية.": "Storage isn't available in this browser — data is in memory only and will be lost when you close the page. Export a backup.",
+  "تعذّر الحفظ على الجهاز (المساحة ممتلئة أو التخزين معطّل) — البيانات في الذاكرة فقط. صدّر نسخة احتياطية.": "Couldn't save on this device (storage full or disabled) — data is in memory only. Export a backup.",
+  "تم اعتماد القيود": "Entries approved",
+  "تم اعتماد": "Approved",
+  "خصم فوري": "Instant discount",
+  "تم حفظ": "Saved",
+  "تم حفظ التعديل": "Changes saved",
+  "فُكّ ربطه بعد حذف القيد الأصلي": "Unlinked after the original entry was deleted",
+  "تم الحذف وفك الربط": "Deleted and unlinked",
+  "تم تعديل القيمة التأسيسية": "Baseline value updated",
+  "تم حفظ الميزانية": "Budget saved",
+  "تم مسح البيانات التجريبية": "Demo data cleared",
+  "تم مسح كل البيانات": "All data cleared",
+  "تمت استعادة النسخة الاحتياطية": "Backup restored",
+  "تم حذف الطرف": "Party deleted",
+  "حسابات العمارة": "Building Accounts",
+  "القائمة الرئيسية": "Main menu",
+  "الوضع العادي": "Normal mode",
+  "وضع الإضاءة العالية": "High-contrast mode",
+  "شمس": "Sun",
+  "إخفاء التنبيه": "Dismiss alert",
+  "تسجيل قيد بالصوت": "Record entry by voice",
+  "التنقل": "Navigation",
+  "تعديل القيد": "Edit entry",
+  "حفظ التعديل": "Save changes",
+  "مرتجع / خصم": "Return / discount",
+  "حذف القيد": "Delete entry",
+  "هل تريد حذف": "Delete",
+  "بقيمة": "worth",
+  "؟ يمكنك التراجع خلال 5 ثوانٍ": "? You can undo within 5 seconds",
+  "تم حذف القيد": "Entry deleted",
+  "القيد عليه مرتجعات أو خصومات": "This entry has returns or discounts",
+  "لا يمكن حذف": "Can't delete",
+  "مباشرة لأن عليه": "directly because it has",
+  "قيد مرتجع/خصم. اختر": "return/discount entries. Choose",
+  "تم حذف القيد ومرتجعاته": "Entry and its returns deleted",
+  "حذف القيد مع مرتجعاته وخصوماته": "Delete the entry with its returns and discounts",
+  "فك الربط ثم حذف القيد فقط": "Unlink, then delete only the entry",
+  "مواد": "Materials",
+  "عمالة": "Labor",
+  "نثريات": "Misc",
+  "مورد": "Supplier",
+  "مقاول": "Contractor",
+  "ألف طوبة": "thousand bricks",
+  "طوبة": "brick",
+  "شكارة": "bag",
+  "طن": "ton",
+  "كيلو": "kg",
+  "م³": "m³",
+  "نقلة": "load",
+  "لفة": "roll",
+  "متر": "m",
+  "يومية": "day",
+  "مقطوعية": "lump sum",
+  "استكمال عمارة سكنية": "Residential building completion",
+  "مدينة العاشر من رمضان — الحي 28": "10th of Ramadan City — District 28",
+  "بدروم + 4 أدوار": "Basement + 4 floors",
+  "الدور 15.5 × 8.75 م · الأرض 23 × 13.5 م · السور على 3 جهات": "Floor 15.5 × 8.75 m · plot 23 × 13.5 m · wall on 3 sides",
+  "النظافة وتمهيد الموقع": "Cleaning & site preparation",
+  "النظافة": "Cleaning",
+  "العزل (مائي / حراري)": "Insulation (water / thermal)",
+  "العزل": "Insulation",
+  "البلوك للمبنى والسور + أعمدة السور": "Blockwork for building & wall + wall columns",
+  "البلوك والسور": "Blockwork & wall",
+  "المحارة الخارجية للمبنى والسور": "External plastering for building & wall",
+  "المحارة": "Plastering",
+  "تشطيب الواجهة": "Facade finishing",
+  "الواجهة": "Facade",
+  "جنبين فقط": "two sides only",
+  "الكمية غير مذكورة": "Quantity not mentioned",
+  "هل المبلغ إجمالي أم سعر الوحدة؟": "Is the amount a total or a unit price?",
+  "تأكد: المبلغ إجمالي": "Check: the amount is a total",
+  "أكثر من مبلغ — اختر الإجمالي": "More than one amount — choose the total",
+  "المبلغ غير مذكور": "Amount not mentioned",
+  "الصنف غير واضح": "Item unclear",
+  "الفئة مستنتجة من الطرف": "Category inferred from the party",
+  "المرحلة غير مؤكدة": "Phase uncertain",
+  "المرحلة غير معروفة": "Phase unknown",
+  "لا يوجد قيد مطابق — اختر القيد يدوياً قبل الاعتماد": "No matching entry — choose one manually before approving",
+  "المبلغ أكبر من رصيد أي فاتورة": "The amount exceeds every invoice's balance",
+  "المبلغ أكبر من رصيد هذا القيد": "The amount exceeds this entry's balance",
+  "حدّد المبلغ": "Set the amount",
+  "حدّد الكمية": "Set the quantity",
+  "اختر الإجمالي": "Choose the total",
+  "الكمية تتجاوز الرصيد — قسّم المرتجع أو عدّل الكمية": "The quantity exceeds the balance — split the return or change the quantity",
+  "القيمة تتجاوز رصيد القيد المختار": "The value exceeds the chosen entry's balance",
+  "الكمية أكبر من مجموع الأرصدة": "The quantity exceeds the total balances",
+  "حدّد قيمة المرتجع/الخصم": "Set the return/discount value",
+  "الملف ليس كائن JSON صالحاً": "The file isn't a valid JSON object",
+  "schemaVersion مفقود": "schemaVersion missing",
+  "entries يجب أن تكون قائمة": "entries must be a list",
+  "parties يجب أن تكون قائمة": "parties must be a list",
+  "settings غير صالحة": "settings are invalid",
+  "البيانات المحفوظة تالفة — يعمل التطبيق مؤقتاً من الذاكرة دون الكتابة فوقها": "Saved data is corrupted — the app is running from memory for now without overwriting it",
+  "تعذّرت قراءة البيانات المحفوظة — يعمل التطبيق مؤقتاً من الذاكرة": "Couldn't read saved data — the app is running from memory for now",
+  "بدون طرف محدد": "No party set",
+  "يجب ربط المرتجع/الخصم بقيد مصروف": "A return/discount must be linked to an expense entry",
+  "القيد المرتبط ليس مصروفاً": "The linked entry isn't an expense",
+  "وحدة المرتجع لا تتوافق مع وحدة القيد": "The return's unit doesn't match the entry's unit",
+  "استثناء": "Exception",
+};
+
 const STORAGE_KEY = 'building-ledger-v1';
+const LANG_KEY = 'building-ledger-lang';
 
 /* إعدادات Firebase (من Project settings ← Your apps ← SDK setup and configuration).
  * هذه القيم ليست سرية؛ الحماية تتم بقواعد Firestore (كل مستخدم يقرأ ويكتب بياناته فقط):
@@ -86,6 +587,7 @@ const DEFAULT_PROJECT = {
 };
 // القيم النشطة — تُضبط من settings.project عبر applyProject() قبل كل رسم
 let PROJECT = DEFAULT_PROJECT;
+let PROJECT_RAW = DEFAULT_PROJECT;
 let FLOOR_AREA_M2 = DEFAULT_PROJECT.floorArea;
 let FLOORS_COUNT = DEFAULT_PROJECT.floors;
 let TOTAL_FLOOR_AREA_M2 = FLOOR_AREA_M2 * FLOORS_COUNT; // 680 م²
@@ -109,28 +611,28 @@ let PHASE_BY_ID = Object.fromEntries(PHASES.map((p) => [p.id, p]));
 // مرحلة غير موجودة (مثلاً من نسخة احتياطية قديمة) لا تكسر العرض
 const getPhase = (id) => PHASE_BY_ID[id] || { id, name: id, short: id };
 const UNASSIGNED = 'unassigned';
-const UNASSIGNED_LABEL = 'غير مُخصَّص';
+let UNASSIGNED_LABEL = 'غير مُخصَّص';
 
 const CATEGORIES = [
-  { id: 'materials', label: 'مواد' },
-  { id: 'labor', label: 'عمالة' },
-  { id: 'misc', label: 'نثريات' },
+  { id: 'materials', get label() { return tr('مواد'); } },
+  { id: 'labor', get label() { return tr('عمالة'); } },
+  { id: 'misc', get label() { return tr('نثريات'); } },
 ];
-const CATEGORY_LABEL = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.label]));
+const CATEGORY_LABEL = new Proxy({}, { get: (_, k) => CATEGORIES.find((c) => c.id === k)?.label });
 
 const ENTRY_TYPES = [
-  { id: 'expense', label: 'مصروف' },
-  { id: 'return', label: 'مرتجع' },
-  { id: 'discount', label: 'خصم' },
+  { id: 'expense', get label() { return tr('مصروف'); } },
+  { id: 'return', get label() { return tr('مرتجع'); } },
+  { id: 'discount', get label() { return tr('خصم'); } },
 ];
-const TYPE_LABEL = Object.fromEntries(ENTRY_TYPES.map((t) => [t.id, t.label]));
+const TYPE_LABEL = new Proxy({}, { get: (_, k) => ENTRY_TYPES.find((t) => t.id === k)?.label });
 
 const PARTY_KINDS = [
-  { id: 'supplier', label: 'مورد' },
-  { id: 'contractor', label: 'مقاول' },
-  { id: 'worker', label: 'عامل' },
+  { id: 'supplier', get label() { return tr('مورد'); } },
+  { id: 'contractor', get label() { return tr('مقاول'); } },
+  { id: 'worker', get label() { return tr('عامل'); } },
 ];
-const PARTY_KIND_LABEL = Object.fromEntries(PARTY_KINDS.map((k) => [k.id, k.label]));
+const PARTY_KIND_LABEL = new Proxy({}, { get: (_, k) => PARTY_KINDS.find((x) => x.id === k)?.label });
 
 /* الوحدات:
  * id = الاسم المعروض. words = صيغ مطبَّعة (أ/إ/آ←ا، ة←ه، ى←ي).
@@ -188,11 +690,13 @@ const BUILTIN_PHASE_DICT = JSON.parse(JSON.stringify(PHASE_DICT));
 function applyProject(project) {
   const p = { ...DEFAULT_PROJECT, ...(project || {}) };
   if (!Array.isArray(p.phases) || !p.phases.length) p.phases = DEFAULT_PROJECT.phases;
-  PROJECT = p;
+  PROJECT_RAW = p;
+  // نسخة العرض: الأسماء الافتراضية تُترجم لو اللغة إنجليزي، وأسماء المستخدم تفضل كما هي
+  PROJECT = { ...p, name: tr(p.name), location: tr(p.location), building: tr(p.building), details: tr(p.details) };
   FLOOR_AREA_M2 = Number(p.floorArea) > 0 ? Number(p.floorArea) : DEFAULT_PROJECT.floorArea;
   FLOORS_COUNT = Number(p.floors) > 0 ? Number(p.floors) : DEFAULT_PROJECT.floors;
   TOTAL_FLOOR_AREA_M2 = FLOOR_AREA_M2 * FLOORS_COUNT;
-  PHASES = p.phases;
+  PHASES = p.phases.map((ph) => ({ ...ph, name: tr(ph.name), short: tr(ph.short), restriction: ph.restriction ? tr(ph.restriction) : ph.restriction }));
   PHASE_IDS = PHASES.map((x) => x.id);
   PHASE_BY_ID = Object.fromEntries(PHASES.map((x) => [x.id, x]));
   Object.keys(PHASE_DICT).forEach((k) => { delete PHASE_DICT[k]; });
@@ -325,7 +829,7 @@ function formatMoney(kurush, numerals = 'latin', { currency = true, signed = fal
   let out = numerals === 'arabic' ? toArabicNumerals(s) : s;
   if (k < 0) out = `−${out}`;
   else if (signed && k > 0) out = `+${out}`;
-  return currency ? `${out} ج.م` : out;
+  return currency ? `${out} ${tr('ج.م')}` : out;
 }
 
 // القيم المحسوبة (مثل تكلفة م²) قد لا تكون أعداداً صحيحة — تُقرَّب للعرض فقط
@@ -342,13 +846,15 @@ const shiftDateISO = (iso, days) => {
 };
 const AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const AR_WEEKDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const EN_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 function formatDate(iso, numerals = 'latin', { weekday = false } = {}) {
   if (!iso) return '—';
   const [y, m, d] = iso.split('-').map(Number);
   if (!y || !m || !d) return iso;
   const dt = new Date(y, m - 1, d);
-  let s = `${d} ${AR_MONTHS[m - 1]} ${y}`;
-  if (weekday) s = `${AR_WEEKDAYS[dt.getDay()]} ${s}`;
+  let s = isEN() ? `${d} ${EN_MONTHS[m - 1]} ${y}` : `${d} ${AR_MONTHS[m - 1]} ${y}`;
+  if (weekday) s = isEN() ? `${EN_WEEKDAYS[dt.getDay()]}, ${s}` : `${AR_WEEKDAYS[dt.getDay()]} ${s}`;
   return numerals === 'arabic' ? toArabicNumerals(s) : s;
 }
 const formatDateShort = (iso, numerals) => {
@@ -1035,7 +1541,7 @@ const PARSER_TESTS = [
 
 function runParserTests() {
   // الاختبارات تعمل دائماً على المشروع الافتراضي ثم تُعيد مشروع المستخدم
-  const saved = PROJECT;
+  const saved = PROJECT_RAW;
   applyProject(DEFAULT_PROJECT);
   try { return runParserTestsInner(); } finally { applyProject(saved); }
 }
@@ -1716,7 +2222,7 @@ function StatCard({ label, k, hint, hero, icon: Icon, sub }) {
     return (
       <div className={cx(t.hero, 'p-5 min-w-0')}>
         <div className="flex items-center gap-2 text-base font-bold">{Icon && <Icon size={22} aria-hidden="true" />}{label}</div>
-        <div className={cx(sizes.hero, t.bigNum, 'mt-2 tabular-nums break-words')} dir="ltr" style={{ textAlign: 'right' }}><Money k={k} /></div>
+        <div className={cx(sizes.hero, t.bigNum, 'mt-2 tabular-nums break-words')} dir="ltr" style={{ textAlign: isEN() ? 'left' : 'right' }}><Money k={k} /></div>
         {hint && <div className="mt-1 text-sm font-semibold">{hint}</div>}
         {sub}
       </div>
@@ -1725,13 +2231,13 @@ function StatCard({ label, k, hint, hero, icon: Icon, sub }) {
   return (
     <Card>
       <div className={cx('flex items-center gap-2 text-sm font-bold', t.cardMuted)}>{Icon && <Icon size={18} aria-hidden="true" />}{label}</div>
-      <div className={cx(sizes.md, t.bigNum, 'mt-1 tabular-nums')} style={{ textAlign: 'right' }}><Money k={k} /></div>
+      <div className={cx(sizes.md, t.bigNum, 'mt-1 tabular-nums')} style={{ textAlign: 'start' }}><Money k={k} /></div>
       {hint && <div className={cx('mt-1 text-xs font-semibold', t.cardMuted)}>{hint}</div>}
     </Card>
   );
 }
 
-function EmptyState({ icon: Icon = FileText, title, text, actionLabel = 'أضف أول قيد', onAction }) {
+function EmptyState({ icon: Icon = FileText, title, text, actionLabel = tr("أضف أول قيد"), onAction }) {
   const { t } = useTheme();
   return (
     <Card className="text-center py-10">
@@ -1757,7 +2263,7 @@ function Modal({ open, onClose, title, children, footer, wide }) {
       <div className={cx(t.card, 'w-full max-h-screen overflow-y-auto rounded-b-none sm:rounded-2xl', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')} onClick={(e) => e.stopPropagation()}>
         <div className={cx('sticky top-0 z-10 flex items-center justify-between gap-2 p-4 border-b', t.divider, 'bg-white')}>
           <h3 className="text-lg font-extrabold">{title}</h3>
-          <button type="button" onClick={onClose} className={cx('min-h-11 min-w-11 rounded-xl flex items-center justify-center', t.btnSecondary)} aria-label="إغلاق"><X size={20} /></button>
+          <button type="button" onClick={onClose} className={cx('min-h-11 min-w-11 rounded-xl flex items-center justify-center', t.btnSecondary)} aria-label={tr("إغلاق")}><X size={20} /></button>
         </div>
         <div className="p-4">{children}</div>
         {footer && <div className={cx('sticky bottom-0 p-4 border-t flex flex-wrap gap-2 justify-end bg-white', t.divider)}>{footer}</div>}
@@ -1766,11 +2272,11 @@ function Modal({ open, onClose, title, children, footer, wide }) {
   );
 }
 
-function ConfirmDialog({ open, title, message, confirmLabel = 'تأكيد', danger, onConfirm, onCancel, children, confirmDisabled }) {
+function ConfirmDialog({ open, title, message, confirmLabel = tr("تأكيد"), danger, onConfirm, onCancel, children, confirmDisabled }) {
   return (
     <Modal open={open} onClose={onCancel} title={title} footer={(
       <>
-        <Btn onClick={onCancel}>إلغاء</Btn>
+        <Btn onClick={onCancel}>{tr("إلغاء")}</Btn>
         <Btn variant={danger ? 'danger' : 'primary'} onClick={onConfirm} disabled={confirmDisabled} icon={danger ? Trash2 : Check}>{confirmLabel}</Btn>
       </>
     )}>
@@ -1786,7 +2292,7 @@ function Field({ label, children, flag, hint, className = '' }) {
     <label className={cx('block min-w-0', className)}>
       <span className="flex items-center gap-2 text-sm font-bold mb-1">
         {label}
-        {flag && <Badge accent><AlertTriangle size={12} aria-hidden="true" />غير مؤكد</Badge>}
+        {flag && <Badge accent><AlertTriangle size={12} aria-hidden="true" />{tr("غير مؤكد")}</Badge>}
       </span>
       {children}
       {hint && <span className={cx('block text-xs mt-1', flag ? t.warnText : t.cardMuted)}>{hint}</span>}
@@ -1843,13 +2349,13 @@ function NumberInput({ value, onChange, flag, ...rest }) {
   );
 }
 
-function Segmented({ options, value, onChange, flagged, suggestions = [], allowNone, noneLabel = 'بدون' }) {
+function Segmented({ options, value, onChange, flagged, suggestions = [], allowNone, noneLabel = tr("بدون") }) {
   return (
     <div className="flex flex-wrap gap-2" role="group">
       {options.map((o) => (
         <Chip key={o.id} active={value === o.id} flagged={flagged} onClick={() => onChange(o.id)} title={o.title || o.label}>
           {o.label}
-          {suggestions.includes(o.id) && value !== o.id && <span className="text-xs font-black">؟</span>}
+          {suggestions.includes(o.id) && value !== o.id && <span className="text-xs font-black">{tr("؟")}</span>}
         </Chip>
       ))}
       {allowNone && <Chip active={!value} onClick={() => onChange(null)}>{noneLabel}</Chip>}
@@ -1871,7 +2377,7 @@ function PhaseHint({ value, suggestions }) {
   const p = value ? getPhase(value) : null;
   return (
     <div className={cx('text-xs mt-1 font-semibold', t.cardMuted)}>
-      {p ? <>{p.name}{p.restriction && <> — <span className="font-black">{p.restriction}</span></>}</> : (suggestions.length ? `اقتراح: ${suggestions.map((s) => `${s} ${getPhase(s).short}`).join(' أو ')}` : 'القيد سيظهر في بند "غير مُخصَّص"')}
+      {p ? <>{p.name}{p.restriction && <> — <span className="font-black">{p.restriction}</span></>}</> : (suggestions.length ? `${tr("اقتراح")}: ${suggestions.map((s) => `${s} ${getPhase(s).short}`).join(isEN() ? ' or ' : ' أو ')}` : tr("القيد سيظهر في بند \"غير مُخصَّص\""))}
     </div>
   );
 }
@@ -1887,13 +2393,26 @@ function ProgressBar({ pct, status }) {
   );
 }
 
+// زرار تبديل اللغة — يعرض اسم اللغة التانية
+function LangToggle({ wide }) {
+  const { t, lang, setLang } = useTheme();
+  const next = lang === 'en' ? 'ar' : 'en';
+  return (
+    <button type="button" onClick={() => setLang(next)} lang={next}
+      className={cx('min-h-11 min-w-11 px-3 rounded-xl flex items-center justify-center gap-1 font-bold text-sm shrink-0 border-2 border-current', wide ? 'w-full' : '')}
+      aria-label={next === 'en' ? 'Switch to English' : 'التحويل للعربية'}>
+      <Globe size={16} aria-hidden="true" />{next === 'en' ? 'English' : 'عربي'}
+    </button>
+  );
+}
+
 function FlagList({ flags }) {
   const { t } = useTheme();
   const list = Object.entries(flags || {});
   if (!list.length) return null;
   return (
     <ul className={cx('rounded-xl p-3 text-sm font-bold space-y-1', t.warnBox)}>
-      {list.map(([k, v]) => <li key={k} className="flex items-start gap-2"><AlertTriangle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />{v}</li>)}
+      {list.map(([k, v]) => <li key={k} className="flex items-start gap-2"><AlertTriangle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />{tr(v)}</li>)}
     </ul>
   );
 }
@@ -1913,8 +2432,8 @@ function UndoToast({ toast, onUndo, onClose }) {
     <div className="fixed inset-x-0 bottom-24 lg:bottom-6 z-40 flex justify-center px-3 print:hidden" role="status" aria-live="polite">
       <div className={cx('flex items-center gap-3 rounded-2xl px-4 py-2 max-w-md w-full', t.btnDark, 'shadow-xl')}>
         <CheckCircle2 size={20} className="text-emerald-400 shrink-0" aria-hidden="true" />
-        <span className="flex-1 text-sm font-bold min-w-0">{toast.message}</span>
-        {toast.undo && <button type="button" onClick={onUndo} className="min-h-11 px-3 rounded-xl bg-amber-500 text-slate-900 font-black flex items-center gap-1"><Undo2 size={18} aria-hidden="true" />تراجع ({left})</button>}
+        <span className="flex-1 text-sm font-bold min-w-0">{tr(toast.message)}</span>
+        {toast.undo && <button type="button" onClick={onUndo} className="min-h-11 px-3 rounded-xl bg-amber-500 text-slate-900 font-black flex items-center gap-1"><Undo2 size={18} aria-hidden="true" />{tr("تراجع")} ({left})</button>}
       </div>
     </div>
   );
@@ -1957,13 +2476,13 @@ function useSpeech(onFinal) {
         setInterim(int);
         if (fin.trim()) cb.current(fin.trim());
       };
-      rec.onerror = (ev) => { if (ev.error !== 'aborted') setError(SPEECH_ERRORS[ev.error] || 'حدث خطأ في التعرّف على الصوت. حاول مرة أخرى.'); };
+      rec.onerror = (ev) => { if (ev.error !== 'aborted') setError(SPEECH_ERRORS[ev.error] || tr("حدث خطأ في التعرّف على الصوت. حاول مرة أخرى.")); };
       rec.onend = () => { setListening(false); setInterim(''); };
       recRef.current = rec;
       rec.start();
       setListening(true);
     } catch (e) {
-      setError('تعذّر تشغيل الميكروفون. حاول مرة أخرى.');
+      setError(tr("تعذّر تشغيل الميكروفون. حاول مرة أخرى."));
       setListening(false);
     }
   }, [SR]);
@@ -1979,19 +2498,19 @@ function PartyPicker({ value, onChange, parties, allowNone = true, flag }) {
   return (
     <div className="space-y-2">
       <Select value={value || ''} flag={flag} onChange={(e) => { if (e.target.value === '__new') setAdding(true); else onChange({ partyId: e.target.value || null }); }}>
-        {allowNone && <option value="">— بدون طرف —</option>}
+        {allowNone && <option value="">— {tr("بدون طرف")} —</option>}
         {parties.map((p) => <option key={p.id} value={p.id}>{p.name} ({PARTY_KIND_LABEL[p.kind]})</option>)}
-        <option value="__new">+ طرف جديد…</option>
+        <option value="__new">+ {tr("طرف جديد…")}</option>
       </Select>
       {adding && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <TextInput placeholder="اسم الطرف" value={name} onChange={(e) => setName(e.target.value)} className="sm:col-span-1" />
+          <TextInput placeholder={tr("اسم الطرف")} value={name} onChange={(e) => setName(e.target.value)} className="sm:col-span-1" />
           <Select value={kind} onChange={(e) => setKind(e.target.value)}>
             {PARTY_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
           </Select>
           <div className="flex gap-2">
-            <Btn variant="dark" size="sm" disabled={!name.trim()} onClick={() => { onChange({ newParty: { name: name.trim(), kind } }); setAdding(false); setName(''); }}>إضافة</Btn>
-            <Btn size="sm" onClick={() => setAdding(false)}>إلغاء</Btn>
+            <Btn variant="dark" size="sm" disabled={!name.trim()} onClick={() => { onChange({ newParty: { name: name.trim(), kind } }); setAdding(false); setName(''); }}>{tr("إضافة")}</Btn>
+            <Btn size="sm" onClick={() => setAdding(false)}>{tr("إلغاء")}</Btn>
           </div>
         </div>
       )}
@@ -2003,19 +2522,19 @@ function PartyPicker({ value, onChange, parties, allowNone = true, flag }) {
 function LinkCandidate({ c, selected, auto, onSelect, partyName }) {
   const { t, fmt } = useTheme();
   return (
-    <button type="button" onClick={onSelect} aria-pressed={selected} className={cx('w-full text-right rounded-xl p-3 min-h-11 border-2', selected ? 'border-slate-900 bg-slate-100' : 'border-slate-300 bg-white')}>
+    <button type="button" onClick={onSelect} aria-pressed={selected} className={cx('w-full text-start rounded-xl p-3 min-h-11 border-2', selected ? 'border-slate-900 bg-slate-100' : 'border-slate-300 bg-white')}>
       <div className="flex flex-wrap items-center gap-2 justify-between">
         <span className="font-extrabold flex items-center gap-2">
           <span className={cx('w-5 h-5 rounded-full border-2 border-slate-900 flex items-center justify-center', selected ? 'bg-slate-900' : '')}>{selected && <Check size={12} className="text-white" />}</span>
           {c.item}
         </span>
-        {auto && <Badge accent>اختيار تلقائي</Badge>}
+        {auto && <Badge accent>{tr("اختيار تلقائي")}</Badge>}
       </div>
       <div className={cx('mt-1 grid grid-cols-2 gap-x-3 gap-y-1 text-sm', t.cardMuted)}>
-        <span><Calendar size={13} className="inline ml-1" aria-hidden="true" />{fmt.date(c.date)}</span>
-        <span>{fmt.num(c.quantity)} {c.unit} × <Money k={c.unitPrice} /></span>
-        <span>الرصيد: {c.balanceQty !== undefined ? `${fmt.num(c.balanceQty)} ${c.unit}` : ''} · <Money k={c.balanceValue} /></span>
-        <span><User size={13} className="inline ml-1" aria-hidden="true" />{partyName || 'بدون مورد'}</span>
+        <span><Calendar size={13} className="inline me-1" aria-hidden="true" />{fmt.date(c.date)}</span>
+        <span>{fmt.num(c.quantity)} {tr(c.unit)} × <Money k={c.unitPrice} /></span>
+        <span>{tr("الرصيد")}: {c.balanceQty !== undefined ? `${fmt.num(c.balanceQty)} ${tr(c.unit)}` : ''} · <Money k={c.balanceValue} /></span>
+        <span><User size={13} className="inline me-1" aria-hidden="true" />{partyName || tr("بدون مورد")}</span>
       </div>
     </button>
   );
@@ -2072,7 +2591,7 @@ function ConfirmCard({ draft, data, onChange, onApprove, onDiscard, index, total
     recomputeSplit(d);
     delete d.flags.link;
     applyLinkSelection(d, id, entries);
-    if (d.link.overflow && d.link.split) d.flags.link = d.link.splitShort ? 'الكمية أكبر من مجموع الأرصدة المتاحة' : 'الكمية تتجاوز رصيد أي فاتورة منفردة — يمكن تقسيم المرتجع';
+    if (d.link.overflow && d.link.split) d.flags.link = d.link.splitShort ? tr("الكمية أكبر من مجموع الأرصدة المتاحة") : tr("الكمية تتجاوز رصيد أي فاتورة منفردة — يمكن تقسيم المرتجع");
   });
 
   const linked = draft.link && draft.link.selectedId ? entries.find((e) => e.id === draft.link.selectedId) : null;
@@ -2085,65 +2604,65 @@ function ConfirmCard({ draft, data, onChange, onApprove, onDiscard, index, total
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2 mb-1">
-            {count > 1 && <Badge>سطر {fmt.num(index + 1)} من {fmt.num(count)}</Badge>}
+            {count > 1 && <Badge>{tr("سطر")} {fmt.num(index + 1)} {tr("من")} {fmt.num(count)}</Badge>}
             <TypeBadge type={draft.type} />
-            {draft.type === 'expense' && <Badge>مصروف</Badge>}
+            {draft.type === 'expense' && <Badge>{tr("مصروف")}</Badge>}
           </div>
           {draft.rawText && <p className={cx('text-sm break-words', t.cardMuted)}>«{draft.rawText}»</p>}
         </div>
-        {onDiscard && <button type="button" onClick={onDiscard} className={cx('min-h-11 min-w-11 rounded-xl flex items-center justify-center shrink-0', t.btnSecondary)} aria-label="تجاهل هذا السطر"><X size={20} /></button>}
+        {onDiscard && <button type="button" onClick={onDiscard} className={cx('min-h-11 min-w-11 rounded-xl flex items-center justify-center shrink-0', t.btnSecondary)} aria-label={tr("تجاهل هذا السطر")}><X size={20} /></button>}
       </div>
 
       <div className={cx('p-3', t.inset)}>
-        <div className="text-base font-extrabold break-words">{draft.item || <span className={t.warnText}>صنف غير محدد</span>}</div>
+        <div className="text-base font-extrabold break-words">{draft.item || <span className={t.warnText}>{tr("صنف غير محدد")}</span>}</div>
         <div className="flex items-center gap-2 mt-1 flex-wrap">
           <Calculator size={18} aria-hidden="true" />
           <span className={cx('text-xl tabular-nums', t.bigNum)} dir="ltr">
             {draft.useSplit && draft.link?.split
               ? draft.link.split.map((s) => `${fmt.num(s.quantity)} × ${fmt.money(entries.find((e) => e.id === s.entryId)?.unitPrice, { currency: false })}`).join(' + ') + ` = ${fmt.money(splitTotal, { currency: false })}`
-              : (draft.total !== null && draft.total !== undefined ? formatCalc(draft.quantity, draft.unitPrice, draft.total, fmt.numerals) : '؟')}
+              : (draft.total !== null && draft.total !== undefined ? formatCalc(draft.quantity, draft.unitPrice, draft.total, fmt.numerals) : tr("؟"))}
           </span>
-          <span className="text-sm font-bold">ج.م {draft.unit && draft.quantity ? `· ${fmt.num(draft.quantity)} ${draft.unit}` : ''}</span>
+          <span className="text-sm font-bold">{tr("ج.م")} {draft.unit && draft.quantity ? `· ${fmt.num(draft.quantity)} ${tr(draft.unit)}` : ''}</span>
         </div>
-        {draft.notes && <div className={cx('text-sm mt-1', t.cardMuted)}>ملاحظة: {draft.notes}</div>}
+        {draft.notes && <div className={cx('text-sm mt-1', t.cardMuted)}>{tr("ملاحظة")}: {tr(draft.notes)}</div>}
       </div>
 
       <FlagList flags={flags} />
 
       {draft.amountAlt && (
         <div className="space-y-2">
-          <div className="text-sm font-bold">المبلغ المذكور يعني:</div>
+          <div className="text-sm font-bold">{tr("المبلغ المذكور يعني")}:</div>
           <div className="flex flex-wrap gap-2">
-            <Chip active onClick={() => update((d) => { delete d.flags.amount; d.amountAlt = null; })}>الإجمالي = <Money k={draft.total} /></Chip>
-            <Chip flagged onClick={() => update((d) => { d.unitPrice = d.amountAlt.unitPrice; d.total = d.amountAlt.total; d.amountAlt = null; delete d.flags.amount; })}>سعر الوحدة ← إجمالي <Money k={draft.amountAlt.total} /></Chip>
+            <Chip active onClick={() => update((d) => { delete d.flags.amount; d.amountAlt = null; })}>{tr("الإجمالي")} = <Money k={draft.total} /></Chip>
+            <Chip flagged onClick={() => update((d) => { d.unitPrice = d.amountAlt.unitPrice; d.total = d.amountAlt.total; d.amountAlt = null; delete d.flags.amount; })}>{tr("سعر الوحدة ← إجمالي")} <Money k={draft.amountAlt.total} /></Chip>
           </div>
         </div>
       )}
       {draft.suggestions?.total?.length > 0 && draft.flags.total && (
         <div className="flex flex-wrap gap-2">
-          {draft.suggestions.total.map((v) => <Chip key={v} flagged onClick={() => update((d) => { d.total = v; d.unitPrice = d.quantity ? Math.round(v / d.quantity) : v; delete d.flags.total; })}>الإجمالي <Money k={v} /></Chip>)}
+          {draft.suggestions.total.map((v) => <Chip key={v} flagged onClick={() => update((d) => { d.total = v; d.unitPrice = d.quantity ? Math.round(v / d.quantity) : v; delete d.flags.total; })}>{tr("الإجمالي")} <Money k={v} /></Chip>)}
         </div>
       )}
 
       {isRed && (
         <div className="space-y-2">
-          <div className="text-sm font-bold flex items-center gap-2"><Link2 size={16} aria-hidden="true" />القيد المرتبط (يرث الفئة والمرحلة)</div>
-          <Segmented options={[{ id: 'return', label: 'مرتجع' }, { id: 'discount', label: 'خصم' }]} value={draft.type} onChange={(v) => update((d) => { d.type = v; if (d.link) { d.link.request.quantity = v === 'return' ? d.link.request.quantity : null; } if (d.link?.selectedId) applyLinkSelection(d, d.link.selectedId, entries); })} />
+          <div className="text-sm font-bold flex items-center gap-2"><Link2 size={16} aria-hidden="true" />{tr("القيد المرتبط (يرث الفئة والمرحلة")})</div>
+          <Segmented options={[{ id: 'return', label: tr("مرتجع") }, { id: 'discount', label: tr("خصم") }]} value={draft.type} onChange={(v) => update((d) => { d.type = v; if (d.link) { d.link.request.quantity = v === 'return' ? d.link.request.quantity : null; } if (d.link?.selectedId) applyLinkSelection(d, d.link.selectedId, entries); })} />
           <div className="grid grid-cols-2 gap-2">
             {draft.type === 'return' && (
-              <Field label={`الكمية المرتجعة${linked ? ` (${linked.unit})` : ''}`} flag={!draft.quantity}>
+              <Field label={`${tr("الكمية المرتجعة")}${linked ? ` (${tr(linked.unit)})` : ''}`} flag={!draft.quantity}>
                 <NumberInput value={draft.quantity} onChange={(q) => relink(draft.link?.selectedId, (r) => { r.quantity = q; r.unit = linked ? linked.unit : r.unit; r.amount = null; })} />
               </Field>
             )}
             {(draft.type === 'discount' || !draft.quantity) && (
-              <Field label="القيمة (ج.م)" flag={!draft.total}>
+              <Field label={tr("القيمة (ج.م)")} flag={!draft.total}>
                 <MoneyInput k={draft.total} onChange={(v) => relink(draft.link?.selectedId, (r) => { r.amount = v; if (draft.type === 'return' && !r.quantity) r.quantity = null; })} />
               </Field>
             )}
           </div>
           {draft.link?.candidates?.length > 0 && (
             <div className="space-y-2">
-              {draft.link.candidates.length > 1 && <div className={cx('text-xs font-bold', t.cardMuted)}>{fmt.num(draft.link.candidates.length)} فواتير مرشحة — المعلَّمة اختيار تلقائي ويمكن تغييرها بلمسة</div>}
+              {draft.link.candidates.length > 1 && <div className={cx('text-xs font-bold', t.cardMuted)}>{fmt.num(draft.link.candidates.length)} {tr("فواتير مرشحة — المعلَّمة اختيار تلقائي ويمكن تغييرها بلمسة")}</div>}
               {draft.link.candidates.map((c) => (
                 <LinkCandidate key={c.entryId} c={c} selected={!draft.useSplit && draft.link.selectedId === c.entryId} auto={c.entryId === autoId} partyName={partyById.get(c.partyId)?.name} onSelect={() => relink(c.entryId, null, (d) => { d.useSplit = false; })} />
               ))}
@@ -2151,61 +2670,61 @@ function ConfirmCard({ draft, data, onChange, onApprove, onDiscard, index, total
           )}
           {draft.link?.overflow && draft.link.split && draft.link.split.length > 1 && (
             <div className={cx('rounded-xl p-3 space-y-2', t.warnBox)}>
-              <div className="font-extrabold flex items-center gap-2"><Scissors size={16} aria-hidden="true" />تقسيم المرتجع على أكثر من فاتورة</div>
+              <div className="font-extrabold flex items-center gap-2"><Scissors size={16} aria-hidden="true" />{tr("تقسيم المرتجع على أكثر من فاتورة")}</div>
               {draft.link.split.map((s) => { const e = entries.find((x) => x.id === s.entryId); return (
                 <div key={s.entryId} className="text-sm font-bold flex flex-wrap justify-between gap-2">
-                  <span>{fmt.num(s.quantity)} {e?.unit} من فاتورة {fmt.date(e?.date)}</span><Money k={s.value} />
+                  <span>{fmt.num(s.quantity)} {tr(e?.unit)} {tr("من فاتورة")} {fmt.date(e?.date)}</span><Money k={s.value} />
                 </div>
               ); })}
-              {draft.link.splitShort > 0 && <div className="text-sm font-black text-red-800">ينقص {fmt.num(draft.link.splitShort)} — لا يوجد رصيد كافٍ</div>}
+              {draft.link.splitShort > 0 && <div className="text-sm font-black text-red-800">{tr("ينقص")} {fmt.num(draft.link.splitShort)} — {tr("لا يوجد رصيد كافٍ")}</div>}
               <Btn size="sm" variant={draft.useSplit ? 'dark' : 'primary'} icon={draft.useSplit ? Check : Scissors} onClick={() => update((d) => { d.useSplit = !d.useSplit; if (d.useSplit) d.total = splitTotal; })}>
-                {draft.useSplit ? 'التقسيم مُفعَّل' : 'تقسيم المرتجع'}
+                {draft.useSplit ? tr("التقسيم مُفعَّل") : tr("تقسيم المرتجع")}
               </Btn>
             </div>
           )}
           {(!draft.link?.candidates?.length || manualPick) ? (
-            <Field label="اختيار القيد يدوياً" flag={!draft.link?.selectedId}>
+            <Field label={tr("اختيار القيد يدوياً")} flag={!draft.link?.selectedId}>
               <Select value={draft.link?.selectedId || ''} flag={!draft.link?.selectedId} onChange={(e) => { if (e.target.value) relink(e.target.value); }}>
-                <option value="">— اختر قيد مصروف —</option>
+                <option value="">— {tr("اختر قيد مصروف")} —</option>
                 {expenseOptions.map((e) => <option key={e.id} value={e.id}>{formatDateShort(e.date, fmt.numerals)} · {e.item} · {fmt.money(e.total)}</option>)}
               </Select>
             </Field>
           ) : (
-            <button type="button" className={cx('text-sm font-bold underline min-h-11', t.cardMuted)} onClick={() => setManualPick(true)}>اختيار قيد آخر من كل القيود</button>
+            <button type="button" className={cx('text-sm font-bold underline min-h-11', t.cardMuted)} onClick={() => setManualPick(true)}>{tr("اختيار قيد آخر من كل القيود")}</button>
           )}
         </div>
       )}
 
       {!isRed && (
         <>
-          <Field label="الفئة" flag={!!flags.category}>
+          <Field label={tr("الفئة")} flag={!!flags.category}>
             <Segmented options={CATEGORIES} value={draft.category} flagged={!!flags.category} onChange={(v) => update((d) => { d.category = v; delete d.flags.category; if (v === 'misc' && !d.phase) delete d.flags.phase; })} />
           </Field>
-          <Field label="المرحلة" flag={!!flags.phase}>
+          <Field label={tr("المرحلة")} flag={!!flags.phase}>
             <PhaseButtons value={draft.phase} flagged={!!flags.phase} suggestions={draft.suggestions?.phase || []} onChange={(v) => update((d) => { d.phase = v; delete d.flags.phase; })} />
           </Field>
         </>
       )}
       {isRed && linked && (
-        <div className="flex flex-wrap gap-2 items-center text-sm font-bold">موروث من القيد: <CategoryBadge category={linked.category} /> <PhaseBadge phase={linked.phase} withName /></div>
+        <div className="flex flex-wrap gap-2 items-center text-sm font-bold">{tr("موروث من القيد")}: <CategoryBadge category={linked.category} /> <PhaseBadge phase={linked.phase} withName /></div>
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Field label="تاريخ الصرف">
+        <Field label={tr("تاريخ الصرف")}>
           <TextInput type="date" value={draft.date} max="2100-12-31" onChange={(e) => update((d) => { d.date = e.target.value; })} />
         </Field>
-        <Field label="الطرف" flag={!!flags.party}>
+        <Field label={tr("الطرف")} flag={!!flags.party}>
           {draft.partyIsNew && draft.partyName && !draft.createParty ? (
             <div className={cx('rounded-xl p-2 space-y-2', t.warnBox)}>
-              <div className="text-sm font-extrabold">طرف جديد: {draft.partyName}</div>
+              <div className="text-sm font-extrabold">{tr("طرف جديد")}: {draft.partyName}</div>
               <div className="flex flex-wrap gap-1">
-                {PARTY_KINDS.map((k) => <Chip key={k.id} onClick={() => update((d) => { d.createParty = true; d.newPartyKind = k.id; delete d.flags.party; })}>إنشاء {k.label}</Chip>)}
-                <Chip onClick={() => update((d) => { d.partyName = null; d.partyIsNew = false; delete d.flags.party; })}>تجاهل</Chip>
+                {PARTY_KINDS.map((k) => <Chip key={k.id} onClick={() => update((d) => { d.createParty = true; d.newPartyKind = k.id; delete d.flags.party; })}>{tr("إنشاء")} {k.label}</Chip>)}
+                <Chip onClick={() => update((d) => { d.partyName = null; d.partyIsNew = false; delete d.flags.party; })}>{tr("تجاهل")}</Chip>
               </div>
             </div>
           ) : draft.partyIsNew && draft.createParty ? (
-            <div className="flex items-center gap-2 flex-wrap"><Badge accent>جديد</Badge><span className="font-bold">{draft.partyName}</span><span className={cx('text-sm', t.cardMuted)}>({PARTY_KIND_LABEL[draft.newPartyKind]})</span>
-              <button type="button" className="underline text-sm min-h-11" onClick={() => update((d) => { d.createParty = false; d.flags.party = 'طرف جديد — يحتاج تأكيد'; })}>تغيير</button>
+            <div className="flex items-center gap-2 flex-wrap"><Badge accent>{tr("جديد")}</Badge><span className="font-bold">{draft.partyName}</span><span className={cx('text-sm', t.cardMuted)}>({PARTY_KIND_LABEL[draft.newPartyKind]})</span>
+              <button type="button" className="underline text-sm min-h-11" onClick={() => update((d) => { d.createParty = false; d.flags.party = tr("طرف جديد — يحتاج تأكيد"); })}>{tr("تغيير")}</button>
             </div>
           ) : (
             <PartyPicker value={draft.partyId} parties={data.parties} onChange={({ partyId, newParty }) => update((d) => {
@@ -2217,35 +2736,35 @@ function ConfirmCard({ draft, data, onChange, onApprove, onDiscard, index, total
       </div>
 
       {!isRed && (
-        <Field label="خصم فوري على الفاتورة (اختياري)" hint={draft.instantDiscount ? `الصافي بعد الخصم: ${fmt.money((draft.total || 0) - draft.instantDiscount)}` : 'يُسجَّل كقيد خصم مرتبط بهذا القيد'}>
+        <Field label={tr("خصم فوري على الفاتورة (اختياري)")} hint={draft.instantDiscount ? `${tr("الصافي بعد الخصم")}: ${fmt.money((draft.total || 0) - draft.instantDiscount)}` : tr("يُسجَّل كقيد خصم مرتبط بهذا القيد")}>
           <MoneyInput k={draft.instantDiscount || null} onChange={(v) => update((d) => { d.instantDiscount = v || 0; })} placeholder="0" />
         </Field>
       )}
 
       {editing && !isRed && (
         <div className={cx('p-3 space-y-3', t.inset)}>
-          <Field label="الصنف" flag={!!flags.item}>
+          <Field label={tr("الصنف")} flag={!!flags.item}>
             <TextInput value={draft.item || ''} list="bl-items" onChange={(e) => update((d) => { d.item = e.target.value; delete d.flags.item; })} />
           </Field>
           <div className="grid grid-cols-2 gap-2">
-            <Field label="الكمية" flag={!!flags.quantity}><NumberInput value={draft.quantity} onChange={(q) => setQtyPrice(q, draft.unitPrice)} /></Field>
-            <Field label="الوحدة">
+            <Field label={tr("الكمية")} flag={!!flags.quantity}><NumberInput value={draft.quantity} onChange={(q) => setQtyPrice(q, draft.unitPrice)} /></Field>
+            <Field label={tr("الوحدة")}>
               <Select value={draft.unit || ''} onChange={(e) => update((d) => { d.unit = e.target.value; })}>
                 <option value="">—</option>
-                {[...UNIT_IDS, 'عامل'].map((u) => <option key={u} value={u}>{u}</option>)}
+                {[...UNIT_IDS, 'عامل'].map((u) => <option key={u} value={u}>{tr(u)}</option>)}
               </Select>
             </Field>
-            <Field label="سعر الوحدة"><MoneyInput k={draft.unitPrice} onChange={(p) => setQtyPrice(draft.quantity ?? 1, p)} /></Field>
-            <Field label="الإجمالي" flag={!!flags.total}><MoneyInput k={draft.total} onChange={(v) => update((d) => { d.total = v; d.unitPrice = v !== null && d.quantity ? Math.round(v / d.quantity) : v; delete d.flags.total; delete d.flags.amount; d.amountAlt = null; })} /></Field>
+            <Field label={tr("سعر الوحدة")}><MoneyInput k={draft.unitPrice} onChange={(p) => setQtyPrice(draft.quantity ?? 1, p)} /></Field>
+            <Field label={tr("الإجمالي")} flag={!!flags.total}><MoneyInput k={draft.total} onChange={(v) => update((d) => { d.total = v; d.unitPrice = v !== null && d.quantity ? Math.round(v / d.quantity) : v; delete d.flags.total; delete d.flags.amount; d.amountAlt = null; })} /></Field>
           </div>
-          <Field label="ملاحظات"><TextInput value={draft.notes || ''} onChange={(e) => update((d) => { d.notes = e.target.value; })} /></Field>
+          <Field label={tr("ملاحظات")}><TextInput value={draft.notes || ''} onChange={(e) => update((d) => { d.notes = e.target.value; })} /></Field>
         </div>
       )}
 
-      {blockers.length > 0 && <p className={cx('text-sm font-bold', t.dangerText)}>قبل الاعتماد: {blockers.join(' · ')}</p>}
+      {blockers.length > 0 && <p className={cx('text-sm font-bold', t.dangerText)}>{tr("قبل الاعتماد")}: {blockers.map(tr).join(' · ')}</p>}
       <div className="flex gap-2">
-        <Btn variant="primary" size="lg" icon={Check} className="flex-1" disabled={blockers.length > 0} onClick={onApprove}>اعتماد</Btn>
-        {!isRed && <Btn size="lg" icon={editing ? ChevronUp : Pencil} onClick={() => setEditing((v) => !v)}>{editing ? 'إخفاء' : 'تعديل'}</Btn>}
+        <Btn variant="primary" size="lg" icon={Check} className="flex-1" disabled={blockers.length > 0} onClick={onApprove}>{tr("اعتماد")}</Btn>
+        {!isRed && <Btn size="lg" icon={editing ? ChevronUp : Pencil} onClick={() => setEditing((v) => !v)}>{editing ? tr("إخفاء") : tr("تعديل")}</Btn>}
       </div>
     </Card>
   );
@@ -2270,7 +2789,7 @@ function recomputeSplit(d) {
 }
 
 /* نموذج القيد اليدوي/التعديل: حقول منظمة، أزرار المراحل، إكمال تلقائي للأصناف والأطراف */
-function EntryForm({ data, initial, onSubmit, onCancel, submitLabel = 'حفظ القيد' }) {
+function EntryForm({ data, initial, onSubmit, onCancel, submitLabel = tr("حفظ القيد") }) {
   const { t, fmt } = useTheme();
   const editingExisting = !!(initial && initial.id);
   const [f, setF] = useState(() => ({
@@ -2302,14 +2821,14 @@ function EntryForm({ data, initial, onSubmit, onCancel, submitLabel = 'حفظ ا
     };
     if (isRed && f.type === 'return' && linked && entry.quantity && !f.totalManual) entry.total = Math.round(entry.quantity * linked.unitPrice);
     if (isRed && f.type === 'discount') entry.quantity = null;
-    if (!entry.item) errs.push('اكتب الصنف');
-    if (!entry.date) errs.push('حدّد التاريخ');
-    if (!(entry.total > 0)) errs.push('المبلغ يجب أن يكون أكبر من صفر');
-    if (isRed && !entry.linkedEntryId) errs.push('اختر القيد المرتبط');
+    if (!entry.item) errs.push(tr("اكتب الصنف"));
+    if (!entry.date) errs.push(tr("حدّد التاريخ"));
+    if (!(entry.total > 0)) errs.push(tr("المبلغ يجب أن يكون أكبر من صفر"));
+    if (isRed && !entry.linkedEntryId) errs.push(tr("اختر القيد المرتبط"));
     if (isRed && entry.linkedEntryId) errs.push(...validateReduction(data.entries.filter((e) => e.id !== entry.id), entry));
     if (reductionsOnThis) {
-      if (entry.total < reductionsOnThis.reducedValue) errs.push(`لا يمكن أن يقل الإجمالي عن مجموع المرتجعات والخصومات (${fmt.money(reductionsOnThis.reducedValue)})`);
-      if ((entry.quantity || 0) + 1e-9 < reductionsOnThis.returnedQty) errs.push(`لا يمكن أن تقل الكمية عن المرتجع منها (${fmt.num(reductionsOnThis.returnedQty)})`);
+      if (entry.total < reductionsOnThis.reducedValue) errs.push(`${tr("لا يمكن أن يقل الإجمالي عن مجموع المرتجعات والخصومات")} (${fmt.money(reductionsOnThis.reducedValue)})`);
+      if ((entry.quantity || 0) + 1e-9 < reductionsOnThis.returnedQty) errs.push(`${tr("لا يمكن أن تقل الكمية عن المرتجع منها")} (${fmt.num(reductionsOnThis.returnedQty)})`);
     }
     setErrors(errs);
     if (errs.length) return;
@@ -2321,58 +2840,58 @@ function EntryForm({ data, initial, onSubmit, onCancel, submitLabel = 'حفظ ا
   return (
     <div className="space-y-4">
       <datalist id="bl-items-form">{items.map((i) => <option key={i} value={i} />)}</datalist>
-      <Field label="نوع القيد">
+      <Field label={tr("نوع القيد")}>
         <Segmented options={ENTRY_TYPES} value={f.type} onChange={(v) => set({ type: v })} />
       </Field>
       {isRed && (
-        <Field label="القيد المرتبط" flag={!f.linkedEntryId} hint={linked ? `الرصيد المتاح: ${fmt.num(entryBalance(data.entries.filter((e) => e.id !== f.id), linked).qty)} ${linked.unit} · ${fmt.money(entryBalance(data.entries.filter((e) => e.id !== f.id), linked).value)}` : 'المرتجع والخصم يرثان فئة ومرحلة القيد'}>
+        <Field label={tr("القيد المرتبط")} flag={!f.linkedEntryId} hint={linked ? `${tr("الرصيد المتاح")}: ${fmt.num(entryBalance(data.entries.filter((e) => e.id !== f.id), linked).qty)} ${tr(linked.unit)} · ${fmt.money(entryBalance(data.entries.filter((e) => e.id !== f.id), linked).value)}` : tr("المرتجع والخصم يرثان فئة ومرحلة القيد")}>
           <Select value={f.linkedEntryId || ''} flag={!f.linkedEntryId} onChange={(e) => { const l = data.entries.find((x) => x.id === e.target.value); set({ linkedEntryId: e.target.value || null, item: l ? l.item : f.item, unit: l ? l.unit : f.unit, partyId: f.partyId || (l ? l.partyId : null) }); }}>
-            <option value="">— اختر قيد مصروف —</option>
-            {expenseOptions.map((e) => <option key={e.id} value={e.id}>{formatDateShort(e.date, fmt.numerals)} · {e.item} · {fmt.num(e.quantity)} {e.unit} · {fmt.money(e.total)}</option>)}
+            <option value="">— {tr("اختر قيد مصروف")} —</option>
+            {expenseOptions.map((e) => <option key={e.id} value={e.id}>{formatDateShort(e.date, fmt.numerals)} · {e.item} · {fmt.num(e.quantity)} {tr(e.unit)} · {fmt.money(e.total)}</option>)}
           </Select>
         </Field>
       )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Field label="الصنف / البيان"><TextInput value={f.item} list="bl-items-form" onChange={(e) => set({ item: e.target.value })} placeholder="مثال: طوب أحمر" /></Field>
-        <Field label="تاريخ الصرف"><TextInput type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} /></Field>
+        <Field label={tr("الصنف / البيان")}><TextInput value={f.item} list="bl-items-form" onChange={(e) => set({ item: e.target.value })} placeholder={tr("مثال: طوب أحمر")} /></Field>
+        <Field label={tr("تاريخ الصرف")}><TextInput type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} /></Field>
       </div>
       {f.type !== 'discount' && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <Field label={isRed ? 'الكمية المرتجعة' : 'الكمية'}><NumberInput value={f.quantity} onChange={(q) => set({ quantity: q, totalManual: isRed ? false : f.totalManual, ...(isRed && linked && q !== null ? { total: Math.round(q * linked.unitPrice) } : {}) })} /></Field>
+          <Field label={isRed ? tr("الكمية المرتجعة") : tr("الكمية")}><NumberInput value={f.quantity} onChange={(q) => set({ quantity: q, totalManual: isRed ? false : f.totalManual, ...(isRed && linked && q !== null ? { total: Math.round(q * linked.unitPrice) } : {}) })} /></Field>
           {!isRed && (
-            <Field label="الوحدة">
+            <Field label={tr("الوحدة")}>
               <Select value={f.unit} onChange={(e) => set({ unit: e.target.value })}>
                 <option value="">—</option>
-                {[...UNIT_IDS, 'عامل'].map((u) => <option key={u} value={u}>{u}</option>)}
+                {[...UNIT_IDS, 'عامل'].map((u) => <option key={u} value={u}>{tr(u)}</option>)}
               </Select>
             </Field>
           )}
-          {!isRed && <Field label="سعر الوحدة (ج.م)"><MoneyInput k={f.unitPrice} onChange={(p) => set({ unitPrice: p, totalManual: false })} /></Field>}
-          <Field label="الإجمالي (ج.م)" hint={!isRed && f.quantity && f.unitPrice !== null ? formatCalc(f.quantity, f.unitPrice, f.total, fmt.numerals) : ''}><MoneyInput k={f.total} onChange={(v) => set({ total: v, totalManual: true, unitPrice: !isRed && f.quantity ? Math.round((v || 0) / f.quantity) : f.unitPrice })} /></Field>
+          {!isRed && <Field label={tr("سعر الوحدة (ج.م)")}><MoneyInput k={f.unitPrice} onChange={(p) => set({ unitPrice: p, totalManual: false })} /></Field>}
+          <Field label={tr("الإجمالي (ج.م)")} hint={!isRed && f.quantity && f.unitPrice !== null ? formatCalc(f.quantity, f.unitPrice, f.total, fmt.numerals) : ''}><MoneyInput k={f.total} onChange={(v) => set({ total: v, totalManual: true, unitPrice: !isRed && f.quantity ? Math.round((v || 0) / f.quantity) : f.unitPrice })} /></Field>
         </div>
       )}
-      {f.type === 'discount' && <Field label="قيمة الخصم (ج.م)"><MoneyInput k={f.total} onChange={(v) => set({ total: v })} /></Field>}
+      {f.type === 'discount' && <Field label={tr("قيمة الخصم (ج.م)")}><MoneyInput k={f.total} onChange={(v) => set({ total: v })} /></Field>}
       {!isRed && (
         <>
-          <Field label="الفئة"><Segmented options={CATEGORIES} value={f.category} onChange={(v) => set({ category: v })} /></Field>
-          <Field label="المرحلة"><PhaseButtons value={f.phase} onChange={(v) => set({ phase: v })} /></Field>
+          <Field label={tr("الفئة")}><Segmented options={CATEGORIES} value={f.category} onChange={(v) => set({ category: v })} /></Field>
+          <Field label={tr("المرحلة")}><PhaseButtons value={f.phase} onChange={(v) => set({ phase: v })} /></Field>
         </>
       )}
-      <Field label="الطرف (مورد / مقاول / عامل)">
+      <Field label={tr("الطرف (مورد / مقاول / عامل)")}>
         {f.newParty ? (
-          <div className="flex items-center gap-2 flex-wrap"><Badge accent>جديد</Badge><span className="font-bold">{f.newParty.name}</span><button type="button" className="underline text-sm min-h-11" onClick={() => set({ newParty: null })}>إلغاء</button></div>
+          <div className="flex items-center gap-2 flex-wrap"><Badge accent>{tr("جديد")}</Badge><span className="font-bold">{f.newParty.name}</span><button type="button" className="underline text-sm min-h-11" onClick={() => set({ newParty: null })}>{tr("إلغاء")}</button></div>
         ) : (
           <PartyPicker value={f.partyId} parties={data.parties} onChange={({ partyId, newParty }) => set(newParty ? { newParty, partyId: null } : { partyId })} />
         )}
       </Field>
       {!isRed && !editingExisting && (
-        <Field label="خصم فوري (اختياري)"><MoneyInput k={f.instantDiscount || null} onChange={(v) => set({ instantDiscount: v || 0 })} /></Field>
+        <Field label={tr("خصم فوري (اختياري)")}><MoneyInput k={f.instantDiscount || null} onChange={(v) => set({ instantDiscount: v || 0 })} /></Field>
       )}
-      <Field label="ملاحظات"><TextInput value={f.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
-      {errors.length > 0 && <ul className={cx('rounded-xl p-3 text-sm font-bold space-y-1', t.dangerBox)}>{errors.map((e) => <li key={e}>• {e}</li>)}</ul>}
+      <Field label={tr("ملاحظات")}><TextInput value={f.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
+      {errors.length > 0 && <ul className={cx('rounded-xl p-3 text-sm font-bold space-y-1', t.dangerBox)}>{errors.map((e) => <li key={e}>• {tr(e)}</li>)}</ul>}
       <div className="flex gap-2">
         <Btn variant="primary" size="lg" icon={Check} className="flex-1" onClick={submit}>{submitLabel}</Btn>
-        {onCancel && <Btn size="lg" onClick={onCancel}>إلغاء</Btn>}
+        {onCancel && <Btn size="lg" onClick={onCancel}>{tr("إلغاء")}</Btn>}
       </div>
     </div>
   );
@@ -2399,17 +2918,17 @@ function EntryCard({ e, data, onEdit, onDelete, onReduce, compact }) {
         <TypeBadge type={e.type} />
         <CategoryBadge category={e.category} />
         <PhaseBadge phase={e.phase} />
-        {e.isDemo && <Badge>تجريبي</Badge>}
-        {e.quantity && e.unit ? <span className={cx('text-xs font-semibold', t.cardMuted)} dir="rtl">{fmt.num(e.quantity)} {e.unit}{e.unitPrice !== null && e.quantity !== 1 ? ` × ${fmt.money(e.unitPrice, { currency: false })}` : ''}</span> : null}
+        {e.isDemo && <Badge>{tr("تجريبي")}</Badge>}
+        {e.quantity && e.unit ? <span className={cx('text-xs font-semibold', t.cardMuted)} >{fmt.num(e.quantity)} {tr(e.unit)}{e.unitPrice !== null && e.quantity !== 1 ? ` × ${fmt.money(e.unitPrice, { currency: false })}` : ''}</span> : null}
       </div>
-      {linked && <div className={cx('text-xs mt-1 font-semibold', t.cardMuted)}><Link2 size={12} className="inline ml-1" aria-hidden="true" />مرتبط بـ: {linked.item} ({fmt.date(linked.date)})</div>}
-      {bal && bal.reducedValue > 0 && <div className={cx('text-xs mt-1 font-bold', t.warnText)}>عليه مرتجعات/خصومات: {fmt.money(bal.reducedValue)} · الصافي {fmt.money(e.total - bal.reducedValue)}</div>}
-      {e.notes && <div className={cx('text-xs mt-1', t.cardMuted)}>ملاحظة: {e.notes}</div>}
+      {linked && <div className={cx('text-xs mt-1 font-semibold', t.cardMuted)}><Link2 size={12} className="inline me-1" aria-hidden="true" />{tr("مرتبط بـ")}: {linked.item} ({fmt.date(linked.date)})</div>}
+      {bal && bal.reducedValue > 0 && <div className={cx('text-xs mt-1 font-bold', t.warnText)}>{tr("عليه مرتجعات/خصومات")}: {fmt.money(bal.reducedValue)} · {tr("الصافي")} {fmt.money(e.total - bal.reducedValue)}</div>}
+      {e.notes && <div className={cx('text-xs mt-1', t.cardMuted)}>{tr("ملاحظة")}: {tr(e.notes)}</div>}
       {!compact && (
         <div className="flex flex-wrap gap-2 mt-2">
-          {onEdit && <Btn size="sm" icon={Pencil} onClick={() => onEdit(e)}>تعديل</Btn>}
-          {onReduce && e.type === 'expense' && bal.value > 0 && <Btn size="sm" icon={RotateCcw} onClick={() => onReduce(e)}>مرتجع/خصم</Btn>}
-          {onDelete && <Btn size="sm" icon={Trash2} onClick={() => onDelete(e)} aria-label="حذف">حذف</Btn>}
+          {onEdit && <Btn size="sm" icon={Pencil} onClick={() => onEdit(e)}>{tr("تعديل")}</Btn>}
+          {onReduce && e.type === 'expense' && bal.value > 0 && <Btn size="sm" icon={RotateCcw} onClick={() => onReduce(e)}>{tr("مرتجع/خصم")}</Btn>}
+          {onDelete && <Btn size="sm" icon={Trash2} onClick={() => onDelete(e)} aria-label={tr("حذف")}>{tr("حذف")}</Btn>}
         </div>
       )}
     </div>
@@ -2438,17 +2957,17 @@ const useApp = () => useContext(AppCtx);
 /* مصفوفة التنقل — ثابت واحد. لإضافة صفحة في المرحلة الثانية (المستحقات مثلاً):
  * { id: 'dues', label: 'المستحقات', icon: Wallet, mobile: 'more', component: DuesPage } */
 const NAV_ITEMS = [
-  { id: 'dashboard', label: 'الرئيسية', icon: Home, mobile: 'bar', component: DashboardPage },
-  { id: 'entry', label: 'إدخال', icon: PlusCircle, mobile: 'bar', component: EntryPage },
-  { id: 'ledger', label: 'السجل', icon: List, mobile: 'bar', component: LedgerPage },
-  { id: 'phases', label: 'المراحل', icon: Layers, mobile: 'bar', component: PhasesPage },
-  { id: 'materials', label: 'المواد', icon: Package, mobile: 'more', component: MaterialsPage },
-  { id: 'labor', label: 'العمالة', icon: HardHat, mobile: 'more', component: LaborPage },
-  { id: 'misc', label: 'النثريات', icon: Coffee, mobile: 'more', component: MiscPage },
-  { id: 'export', label: 'التصدير والنسخ الاحتياطي', icon: Download, mobile: 'more', component: ExportPage },
-  { id: 'settings', label: 'الإعدادات', icon: SettingsIcon, mobile: 'more', component: SettingsPage },
+  { id: 'dashboard', get label() { return tr('الرئيسية'); }, icon: Home, mobile: 'bar', component: DashboardPage },
+  { id: 'entry', get label() { return tr('إدخال'); }, icon: PlusCircle, mobile: 'bar', component: EntryPage },
+  { id: 'ledger', get label() { return tr('السجل'); }, icon: List, mobile: 'bar', component: LedgerPage },
+  { id: 'phases', get label() { return tr('المراحل'); }, icon: Layers, mobile: 'bar', component: PhasesPage },
+  { id: 'materials', get label() { return tr('المواد'); }, icon: Package, mobile: 'more', component: MaterialsPage },
+  { id: 'labor', get label() { return tr('العمالة'); }, icon: HardHat, mobile: 'more', component: LaborPage },
+  { id: 'misc', get label() { return tr('النثريات'); }, icon: Coffee, mobile: 'more', component: MiscPage },
+  { id: 'export', get label() { return tr('التصدير والنسخ الاحتياطي'); }, icon: Download, mobile: 'more', component: ExportPage },
+  { id: 'settings', get label() { return tr('الإعدادات'); }, icon: SettingsIcon, mobile: 'more', component: SettingsPage },
 ];
-const MORE_ITEM = { id: 'more', label: 'المزيد', icon: MoreHorizontal, component: MorePage };
+const MORE_ITEM = { id: 'more', get label() { return tr('المزيد'); }, icon: MoreHorizontal, component: MorePage };
 
 function PageHeader({ title, subtitle, icon: Icon, action }) {
   const { t } = useTheme();
@@ -2466,8 +2985,8 @@ function PageHeader({ title, subtitle, icon: Icon, action }) {
 const compactEGP = (k, numerals) => {
   const v = fromKurush(k);
   let s;
-  if (Math.abs(v) >= 1000000) s = `${roundTo(v / 1000000, 2)} م`;
-  else if (Math.abs(v) >= 1000) s = `${roundTo(v / 1000, 1)} ألف`;
+  if (Math.abs(v) >= 1000000) s = `${roundTo(v / 1000000, 2)} ${tr("م")}`;
+  else if (Math.abs(v) >= 1000) s = `${roundTo(v / 1000, 1)} ${tr("ألف")}`;
   else s = String(Math.round(v));
   return numerals === 'arabic' ? toArabicNumerals(s) : s;
 };
@@ -2482,38 +3001,38 @@ function DashboardPage() {
   const series = useMemo(() => selectCumulativeSeries(data.entries), [data.entries]);
   const recent = useMemo(() => selectRecent(data.entries, 5), [data.entries]);
   const pieData = byCat.filter((c) => c.net > 0).map((c) => ({ ...c, value: c.net }));
-  const barData = byPhase.filter((p) => p.id !== UNASSIGNED || p.net !== 0).map((p) => ({ id: p.id === UNASSIGNED ? 'غير مُخصَّص' : p.id, label: p.short, value: p.net }));
+  const barData = byPhase.filter((p) => p.id !== UNASSIGNED || p.net !== 0).map((p) => ({ id: p.id === UNASSIGNED ? tr("غير مُخصَّص") : p.id, label: p.short, value: p.net }));
 
   return (
     <div className="space-y-4">
-      <PageHeader title="لوحة التحكم" subtitle={`${PROJECT.name} · ${PROJECT.location} · ${PROJECT.building}`} icon={Building2}
-        action={<Btn size="sm" icon={Pencil} onClick={() => go('settings')}>بيانات المشروع</Btn>} />
-      <StatCard hero icon={Wallet} label="صافي تكلفة الاستكمال" k={totals.net} hint="إجمالي المصروفات ناقص المرتجعات والخصومات" />
+      <PageHeader title={tr("لوحة التحكم")} subtitle={`${PROJECT.name} · ${PROJECT.location} · ${PROJECT.building}`} icon={Building2}
+        action={<Btn size="sm" icon={Pencil} onClick={() => go('settings')}>{tr("بيانات المشروع")}</Btn>} />
+      <StatCard hero icon={Wallet} label={tr("صافي تكلفة الاستكمال")} k={totals.net} hint={tr("إجمالي المصروفات ناقص المرتجعات والخصومات")} />
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard icon={FileText} label="إجمالي مصروفات الاستكمال" k={totals.gross} />
-        <StatCard icon={RotateCcw} label="المرتجعات والخصومات" k={totals.reductions} />
-        <StatCard icon={Building2} label="القيمة التأسيسية" k={totals.baseline} hint="الأرض + الهيكل الخرساني" />
-        <StatCard icon={Layers} label="القيمة التراكمية للعمارة" k={totals.cumulative} hint="التأسيسية + صافي الاستكمال" />
+        <StatCard icon={FileText} label={tr("إجمالي مصروفات الاستكمال")} k={totals.gross} />
+        <StatCard icon={RotateCcw} label={tr("المرتجعات والخصومات")} k={totals.reductions} />
+        <StatCard icon={Building2} label={tr("القيمة التأسيسية")} k={totals.baseline} hint={tr("الأرض + الهيكل الخرساني")} />
+        <StatCard icon={Layers} label={tr("القيمة التراكمية للعمارة")} k={totals.cumulative} hint={tr("التأسيسية + صافي الاستكمال")} />
       </div>
       <Card className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className={cx('text-sm font-bold', t.cardMuted)}>تكلفة الاستكمال لكل م²</div>
+          <div className={cx('text-sm font-bold', t.cardMuted)}>{tr("تكلفة الاستكمال لكل م²")}</div>
           <div className={cx('text-2xl tabular-nums', t.bigNum)}>{formatMoneyApprox(totals.costPerM2, fmt.numerals)}</div>
-          <div className={cx('text-xs', t.cardMuted)}>الصافي ÷ مسطح الأدوار ({fmt.num(FLOORS_COUNT)} × {fmt.num(FLOOR_AREA_M2)} = {fmt.num(TOTAL_FLOOR_AREA_M2)} م²)</div>
+          <div className={cx('text-xs', t.cardMuted)}>{tr("الصافي ÷ مسطح الأدوار")} ({fmt.num(FLOORS_COUNT)} × {fmt.num(FLOOR_AREA_M2)} = {fmt.num(TOTAL_FLOOR_AREA_M2)} {tr("م²")})</div>
         </div>
-        <div className={cx('text-xs font-bold p-2 tabular-nums', t.inset)} dir="rtl">
+        <div className={cx('text-xs font-bold p-2 tabular-nums', t.inset)}>
           {fmt.money(totals.baseline)} + {fmt.money(totals.net)} = {fmt.money(totals.cumulative)}
-          {' '}{totals.baseline + totals.net === totals.cumulative ? <CheckCircle2 size={14} className={cx('inline', t.okText)} aria-label="المعادلة متطابقة" /> : <XCircle size={14} className="inline text-red-700" />}
+          {' '}{totals.baseline + totals.net === totals.cumulative ? <CheckCircle2 size={14} className={cx('inline', t.okText)} aria-label={tr("المعادلة متطابقة")} /> : <XCircle size={14} className="inline text-red-700" />}
         </div>
       </Card>
 
       {data.entries.length === 0 ? (
-        <EmptyState icon={Building2} title="لا توجد قيود بعد" text="ابدأ بتسجيل أول مصروف بالصوت أو بالكتابة، وستظهر الأرقام والرسوم هنا فوراً." onAction={() => go('entry')} />
+        <EmptyState icon={Building2} title={tr("لا توجد قيود بعد")} text={tr("ابدأ بتسجيل أول مصروف بالصوت أو بالكتابة، وستظهر الأرقام والرسوم هنا فوراً.")} onAction={() => go('entry')} />
       ) : (
         <>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             <Card>
-              <h3 className="font-extrabold mb-2">الصافي حسب الفئة</h3>
+              <h3 className="font-extrabold mb-2">{tr("الصافي حسب الفئة")}</h3>
               <div className="flex flex-col sm:flex-row items-center gap-3">
                 <div className="w-48 h-48" dir="ltr">
                   <ResponsiveContainer width="100%" height="100%">
@@ -2536,7 +3055,7 @@ function DashboardPage() {
               </div>
             </Card>
             <Card>
-              <h3 className="font-extrabold mb-2">الصافي حسب المرحلة</h3>
+              <h3 className="font-extrabold mb-2">{tr("الصافي حسب المرحلة")}</h3>
               <div className="h-56" dir="ltr">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={barData} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
@@ -2544,15 +3063,15 @@ function DashboardPage() {
                     <XAxis dataKey="id" tick={{ fill: '#334155', fontSize: 12, fontWeight: 700 }} axisLine={{ stroke: '#94a3b8' }} tickLine={false} />
                     <YAxis tickFormatter={(v) => compactEGP(v, fmt.numerals)} tick={{ fill: '#334155', fontSize: 11 }} width={56} axisLine={false} tickLine={false} />
                     <Tooltip content={<ChartTooltip />} cursor={{ fill: '#f1f5f9' }} />
-                    <Bar dataKey="value" name="الصافي" fill="#1d6fc9" radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false} />
+                    <Bar dataKey="value" name={tr("الصافي")} fill="#1d6fc9" radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <p className={cx('text-xs mt-1 font-semibold', t.cardMuted)}>P5 تشطيب الواجهة: جنبين فقط</p>
+              <p className={cx('text-xs mt-1 font-semibold', t.cardMuted)}>{tr("P5 تشطيب الواجهة: جنبين فقط")}</p>
             </Card>
           </div>
           <Card>
-            <h3 className="font-extrabold mb-2">الصرف التراكمي عبر الزمن</h3>
+            <h3 className="font-extrabold mb-2">{tr("الصرف التراكمي عبر الزمن")}</h3>
             <div className="h-56" dir="ltr">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={series} margin={{ top: 8, right: 12, left: 8, bottom: 0 }}>
@@ -2560,15 +3079,15 @@ function DashboardPage() {
                   <XAxis dataKey="date" tickFormatter={(d) => formatDateShort(d, fmt.numerals)} tick={{ fill: '#334155', fontSize: 11 }} axisLine={{ stroke: '#94a3b8' }} tickLine={false} minTickGap={16} />
                   <YAxis tickFormatter={(v) => compactEGP(v, fmt.numerals)} tick={{ fill: '#334155', fontSize: 11 }} width={56} axisLine={false} tickLine={false} />
                   <Tooltip content={<ChartTooltip labelFormatter={(d) => fmt.date(d)} />} />
-                  <Line type="monotone" dataKey="net" name="الصافي التراكمي" stroke="#1d6fc9" strokeWidth={2} dot={{ r: 4, fill: '#1d6fc9', stroke: '#fff', strokeWidth: 2 }} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="net" name={tr("الصافي التراكمي")} stroke="#1d6fc9" strokeWidth={2} dot={{ r: 4, fill: '#1d6fc9', stroke: '#fff', strokeWidth: 2 }} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
           </Card>
           <Card>
             <div className="flex items-center justify-between mb-2">
-              <h3 className="font-extrabold">آخر 5 قيود</h3>
-              <Btn size="sm" onClick={() => go('ledger')} icon={ChevronLeft}>السجل</Btn>
+              <h3 className="font-extrabold">{tr("آخر 5 قيود")}</h3>
+              <Btn size="sm" onClick={() => go('ledger')} icon={ChevronLeft}>{tr("السجل")}</Btn>
             </div>
             <div className="space-y-2">{recent.map((e) => <EntryCard key={e.id} e={e} data={data} compact />)}</div>
           </Card>
@@ -2614,17 +3133,17 @@ function EntryPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="إدخال قيد" subtitle="اكتب أو تكلّم بالعامية — كل سطر قيد مستقل" icon={PlusCircle} />
+      <PageHeader title={tr("إدخال قيد")} subtitle={tr("اكتب أو تكلّم بالعامية — كل سطر قيد مستقل")} icon={PlusCircle} />
       <datalist id="bl-items">{items.map((i) => <option key={i} value={i} />)}</datalist>
       <div className="grid grid-cols-2 gap-2" role="tablist">
-        <Chip active={tab === 'smart'} onClick={() => set({ tab: 'smart' })} className="min-h-12 text-base"><Mic size={18} aria-hidden="true" />إدخال ذكي</Chip>
-        <Chip active={tab === 'manual'} onClick={() => set({ tab: 'manual' })} className="min-h-12 text-base"><Keyboard size={18} aria-hidden="true" />إدخال يدوي</Chip>
+        <Chip active={tab === 'smart'} onClick={() => set({ tab: 'smart' })} className="min-h-12 text-base"><Mic size={18} aria-hidden="true" />{tr("إدخال ذكي")}</Chip>
+        <Chip active={tab === 'manual'} onClick={() => set({ tab: 'manual' })} className="min-h-12 text-base"><Keyboard size={18} aria-hidden="true" />{tr("إدخال يدوي")}</Chip>
       </div>
 
       {tab === 'smart' ? (
         <>
           <Card className="space-y-3">
-            <label htmlFor="smart-text" className="text-sm font-bold block">النص</label>
+            <label htmlFor="smart-text" className="text-sm font-bold block">{tr("النص")}</label>
             <textarea
               id="smart-text" ref={textRef} rows={4} value={text}
               onChange={(e) => set({ text: e.target.value })}
@@ -2633,23 +3152,23 @@ function EntryPage() {
             />
             {speech.listening && (
               <div className={cx('rounded-xl p-3 text-base font-bold flex items-center gap-2', t.warnBox)} aria-live="polite">
-                <Mic size={18} className="animate-pulse" aria-hidden="true" />بنسمعك… {speech.interim && <span className="font-normal">«{speech.interim}»</span>}
+                <Mic size={18} className="animate-pulse" aria-hidden="true" />{tr("بنسمعك…")} {speech.interim && <span className="font-normal">«{speech.interim}»</span>}
               </div>
             )}
-            {speech.error && <div className={cx('rounded-xl p-3 text-sm font-bold flex items-start gap-2', t.dangerBox)} role="alert"><MicOff size={18} className="shrink-0" aria-hidden="true" />{speech.error}</div>}
+            {speech.error && <div className={cx('rounded-xl p-3 text-sm font-bold flex items-start gap-2', t.dangerBox)} role="alert"><MicOff size={18} className="shrink-0" aria-hidden="true" />{tr(speech.error)}</div>}
             {!speech.supported && (
               <div className={cx('rounded-xl p-3 text-sm font-semibold flex items-start gap-2', t.inset)}>
-                <Info size={18} className="shrink-0" aria-hidden="true" />متصفحك لا يدعم التعرّف على الصوت داخل الصفحة. اضغط زر الميكروفون في لوحة مفاتيح الموبايل واتكلّم داخل خانة النص.
+                <Info size={18} className="shrink-0" aria-hidden="true" />{tr("متصفحك لا يدعم التعرّف على الصوت داخل الصفحة. اضغط زر الميكروفون في لوحة مفاتيح الموبايل واتكلّم داخل خانة النص")}.
               </div>
             )}
             <div className="flex gap-2">
-              <Btn variant="primary" size="lg" icon={Calculator} className="flex-1" onClick={analyze} disabled={!text.trim()}>تحليل</Btn>
+              <Btn variant="primary" size="lg" icon={Calculator} className="flex-1" onClick={analyze} disabled={!text.trim()}>{tr("تحليل")}</Btn>
               {speech.supported && (
-                <Btn size="lg" variant={speech.listening ? 'danger' : 'dark'} icon={speech.listening ? MicOff : Mic} onClick={() => (speech.listening ? speech.stop() : speech.start())} aria-label={speech.listening ? 'إيقاف التسجيل' : 'تسجيل بالصوت'}>
-                  {speech.listening ? 'إيقاف' : 'تكلّم'}
+                <Btn size="lg" variant={speech.listening ? 'danger' : 'dark'} icon={speech.listening ? MicOff : Mic} onClick={() => (speech.listening ? speech.stop() : speech.start())} aria-label={speech.listening ? tr("إيقاف التسجيل") : tr("تسجيل بالصوت")}>
+                  {speech.listening ? tr("إيقاف") : tr("تكلّم")}
                 </Btn>
               )}
-              {text && <Btn size="lg" icon={X} onClick={() => set({ text: '', drafts: [] })} aria-label="مسح النص" />}
+              {text && <Btn size="lg" icon={X} onClick={() => set({ text: '', drafts: [] })} aria-label={tr("مسح النص")} />}
             </div>
             {!text && (
               <div className="flex flex-wrap gap-2">
@@ -2658,7 +3177,7 @@ function EntryPage() {
             )}
           </Card>
           {drafts.length > 1 && readyCount > 0 && (
-            <Btn variant="primary" icon={Check} className="w-full" onClick={approveAll}>اعتماد الجاهز ({readyCount})</Btn>
+            <Btn variant="primary" icon={Check} className="w-full" onClick={approveAll}>{tr("اعتماد الجاهز")} ({readyCount})</Btn>
           )}
           {drafts.map((d, i) => (
             <ConfirmCard key={d.key || i} draft={d} data={data} index={i} total={drafts.length}
@@ -2690,44 +3209,44 @@ function LedgerPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="السجل العام" subtitle={`${fmt.num(data.entries.length)} قيد`} icon={List} />
+      <PageHeader title={tr("السجل العام")} subtitle={`${fmt.num(data.entries.length)} ${tr("قيد")}`} icon={List} />
       <Card className="space-y-3">
         <div className="flex gap-2">
           <div className="relative flex-1 min-w-0">
-            <Search size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-600" aria-hidden="true" />
-            <TextInput value={f.search} onChange={(e) => setF({ ...f, search: e.target.value })} placeholder="ابحث: طوب، الحاج سيد، 2100…" className="pr-10" aria-label="بحث" />
+            <Search size={18} className="absolute start-3 top-1/2 -translate-y-1/2 text-slate-600" aria-hidden="true" />
+            <TextInput value={f.search} onChange={(e) => setF({ ...f, search: e.target.value })} placeholder={tr("ابحث: طوب، الحاج سيد، 2100…")} className="ps-10" aria-label={tr("بحث")} />
           </div>
-          <Btn icon={Filter} onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters}>{active ? `فلاتر (${fmt.num(active)})` : 'فلاتر'}</Btn>
+          <Btn icon={Filter} onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters}>{active ? `${tr("فلاتر")} (${fmt.num(active)})` : tr("فلاتر")}</Btn>
         </div>
         {(showFilters || active > 0) && (
           <div className="grid grid-cols-2 lg:grid-cols-6 gap-2">
-            <Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} aria-label="الفئة">
-              <option value="">كل الفئات</option>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+            <Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} aria-label={tr("الفئة")}>
+              <option value="">{tr("كل الفئات")}</option>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
             </Select>
-            <Select value={f.phase} onChange={(e) => setF({ ...f, phase: e.target.value })} aria-label="المرحلة">
-              <option value="">كل المراحل</option>{PHASES.map((p) => <option key={p.id} value={p.id}>{p.id} {p.short}</option>)}<option value={UNASSIGNED}>{UNASSIGNED_LABEL}</option>
+            <Select value={f.phase} onChange={(e) => setF({ ...f, phase: e.target.value })} aria-label={tr("المرحلة")}>
+              <option value="">{tr("كل المراحل")}</option>{PHASES.map((p) => <option key={p.id} value={p.id}>{p.id} {p.short}</option>)}<option value={UNASSIGNED}>{UNASSIGNED_LABEL}</option>
             </Select>
-            <Select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} aria-label="النوع">
-              <option value="">كل الأنواع</option>{ENTRY_TYPES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+            <Select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} aria-label={tr("النوع")}>
+              <option value="">{tr("كل الأنواع")}</option>{ENTRY_TYPES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
             </Select>
-            <Select value={f.partyId} onChange={(e) => setF({ ...f, partyId: e.target.value })} aria-label="الطرف">
-              <option value="">كل الأطراف</option>{data.parties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            <Select value={f.partyId} onChange={(e) => setF({ ...f, partyId: e.target.value })} aria-label={tr("الطرف")}>
+              <option value="">{tr("كل الأطراف")}</option>{data.parties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </Select>
-            <TextInput type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} aria-label="من تاريخ" />
-            <TextInput type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} aria-label="إلى تاريخ" />
-            {active > 0 && <Btn size="sm" icon={RotateCcw} className="col-span-2 lg:col-span-1" onClick={() => setF({ ...EMPTY_FILTERS, search: f.search })}>مسح الفلاتر</Btn>}
+            <TextInput type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} aria-label={tr("من تاريخ")} />
+            <TextInput type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} aria-label={tr("إلى تاريخ")} />
+            {active > 0 && <Btn size="sm" icon={RotateCcw} className="col-span-2 lg:col-span-1" onClick={() => setF({ ...EMPTY_FILTERS, search: f.search })}>{tr("مسح الفلاتر")}</Btn>}
           </div>
         )}
         <div className={cx('flex justify-between text-sm font-bold', t.cardMuted)}>
-          <span>{fmt.num(list.length)} نتيجة</span>
-          <span>الصافي: <Money k={net} /></span>
+          <span>{fmt.num(list.length)} {tr("نتيجة")}</span>
+          <span>{tr("الصافي")}: <Money k={net} /></span>
         </div>
       </Card>
 
       {data.entries.length === 0 ? (
-        <EmptyState icon={List} title="السجل فارغ" text="كل قيد تعتمده يظهر هنا مع إمكانية التعديل والحذف والمرتجع." onAction={() => go('entry')} />
+        <EmptyState icon={List} title={tr("السجل فارغ")} text={tr("كل قيد تعتمده يظهر هنا مع إمكانية التعديل والحذف والمرتجع.")} onAction={() => go('entry')} />
       ) : list.length === 0 ? (
-        <EmptyState icon={Search} title="لا توجد نتائج" text="جرّب كلمة بحث أخرى أو امسح الفلاتر." actionLabel="مسح البحث والفلاتر" onAction={() => setF(EMPTY_FILTERS)} />
+        <EmptyState icon={Search} title={tr("لا توجد نتائج")} text={tr("جرّب كلمة بحث أخرى أو امسح الفلاتر.")} actionLabel={tr("مسح البحث والفلاتر")} onAction={() => setF(EMPTY_FILTERS)} />
       ) : (
         <>
           <div className="space-y-2 lg:hidden">
@@ -2735,9 +3254,9 @@ function LedgerPage() {
           </div>
           <Card className="hidden lg:block p-0 overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className={cx('text-right border-b-2', t.divider)}>
+              <thead className={cx('text-start border-b-2', t.divider)}>
                 <tr className="font-extrabold">
-                  {['التاريخ', 'الصنف', 'الكمية', 'سعر الوحدة', 'الإجمالي', 'الفئة', 'المرحلة', 'الطرف', ''].map((h) => <th key={h} className="p-2 whitespace-nowrap">{h}</th>)}
+                  {[tr("التاريخ"), tr("الصنف"), tr("الكمية"), tr("سعر الوحدة"), tr("الإجمالي"), tr("الفئة"), tr("المرحلة"), tr("الطرف"), ''].map((h) => <th key={h} className="p-2 whitespace-nowrap">{h}</th>)}
                 </tr>
               </thead>
               <tbody>
@@ -2746,18 +3265,18 @@ function LedgerPage() {
                   return (
                     <tr key={e.id} className={cx('border-b align-top', t.divider)}>
                       <td className="p-2">{fmt.date(e.date)}</td>
-                      <td className="p-2"><div className="font-bold">{e.item}</div><div className="flex gap-1 mt-1"><TypeBadge type={e.type} />{e.isDemo && <Badge>تجريبي</Badge>}</div>{e.notes && <div className={cx('text-xs', t.cardMuted)}>{e.notes}</div>}</td>
-                      <td className="p-2 whitespace-nowrap tabular-nums">{e.quantity ? `${fmt.num(e.quantity)} ${e.unit || ''}` : '—'}</td>
+                      <td className="p-2"><div className="font-bold">{e.item}</div><div className="flex gap-1 mt-1"><TypeBadge type={e.type} />{e.isDemo && <Badge>{tr("تجريبي")}</Badge>}</div>{e.notes && <div className={cx('text-xs', t.cardMuted)}>{tr(e.notes)}</div>}</td>
+                      <td className="p-2 whitespace-nowrap tabular-nums">{e.quantity ? `${fmt.num(e.quantity)} ${tr(e.unit || '')}` : '—'}</td>
                       <td className="p-2 whitespace-nowrap tabular-nums">{e.unitPrice !== null && e.unitPrice !== undefined ? fmt.money(e.unitPrice) : '—'}</td>
-                      <td className={cx('p-2 whitespace-nowrap tabular-nums font-extrabold', e.type !== 'expense' ? t.dangerText : '')}>{e.type !== 'expense' ? '−' : ''}{fmt.money(e.total)}{bal && bal.reducedValue > 0 && <div className={cx('text-xs', t.warnText)}>صافي {fmt.money(e.total - bal.reducedValue)}</div>}</td>
+                      <td className={cx('p-2 whitespace-nowrap tabular-nums font-extrabold', e.type !== 'expense' ? t.dangerText : '')}>{e.type !== 'expense' ? '−' : ''}{fmt.money(e.total)}{bal && bal.reducedValue > 0 && <div className={cx('text-xs', t.warnText)}>{tr("صافي")} {fmt.money(e.total - bal.reducedValue)}</div>}</td>
                       <td className="p-2"><CategoryBadge category={e.category} /></td>
                       <td className="p-2"><PhaseBadge phase={e.phase} /></td>
                       <td className="p-2">{partyName(e.partyId) || '—'}</td>
                       <td className="p-2">
                         <div className="flex gap-1 justify-end">
-                          <button type="button" className={cx('min-h-11 min-w-11 rounded-xl flex items-center justify-center', t.btnSecondary)} onClick={() => openEdit(e)} aria-label="تعديل" title="تعديل"><Pencil size={16} /></button>
-                          {e.type === 'expense' && bal.value > 0 && <button type="button" className={cx('min-h-11 min-w-11 rounded-xl flex items-center justify-center', t.btnSecondary)} onClick={() => openReduce(e)} aria-label="مرتجع أو خصم" title="مرتجع/خصم"><RotateCcw size={16} /></button>}
-                          <button type="button" className={cx('min-h-11 min-w-11 rounded-xl flex items-center justify-center', t.btnSecondary)} onClick={() => requestDelete(e)} aria-label="حذف" title="حذف"><Trash2 size={16} /></button>
+                          <button type="button" className={cx('min-h-11 min-w-11 rounded-xl flex items-center justify-center', t.btnSecondary)} onClick={() => openEdit(e)} aria-label={tr("تعديل")} title={tr("تعديل")}><Pencil size={16} /></button>
+                          {e.type === 'expense' && bal.value > 0 && <button type="button" className={cx('min-h-11 min-w-11 rounded-xl flex items-center justify-center', t.btnSecondary)} onClick={() => openReduce(e)} aria-label={tr("مرتجع أو خصم")} title={tr("مرتجع/خصم")}><RotateCcw size={16} /></button>}
+                          <button type="button" className={cx('min-h-11 min-w-11 rounded-xl flex items-center justify-center', t.btnSecondary)} onClick={() => requestDelete(e)} aria-label={tr("حذف")} title={tr("حذف")}><Trash2 size={16} /></button>
                         </div>
                       </td>
                     </tr>
@@ -2784,10 +3303,10 @@ function PhasesPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="المراحل والميزانية" subtitle="الميزانية تقديرية وقابلة للتعديل" icon={Layers} />
+      <PageHeader title={tr("المراحل والميزانية")} subtitle={tr("الميزانية تقديرية وقابلة للتعديل")} icon={Layers} />
       <Card className="grid grid-cols-2 gap-3">
-        <div><div className={cx('text-sm font-bold', t.cardMuted)}>إجمالي الميزانية</div><div className={cx(sizes.sm, t.bigNum, 'tabular-nums')}><Money k={totalBudget} /></div></div>
-        <div><div className={cx('text-sm font-bold', t.cardMuted)}>إجمالي الصافي</div><div className={cx(sizes.sm, t.bigNum, 'tabular-nums')}><Money k={totalNet} /></div></div>
+        <div><div className={cx('text-sm font-bold', t.cardMuted)}>{tr("إجمالي الميزانية")}</div><div className={cx(sizes.sm, t.bigNum, 'tabular-nums')}><Money k={totalBudget} /></div></div>
+        <div><div className={cx('text-sm font-bold', t.cardMuted)}>{tr("إجمالي الصافي")}</div><div className={cx(sizes.sm, t.bigNum, 'tabular-nums')}><Money k={totalNet} /></div></div>
       </Card>
       {rows.map((r) => {
         if (r.id === UNASSIGNED && r.count === 0) return null;
@@ -2801,13 +3320,13 @@ function PhasesPage() {
                 </div>
                 {r.restriction && (
                   <div className="mt-2 inline-flex items-center gap-2 rounded-xl px-3 py-1 bg-amber-500 text-slate-900 font-black text-sm border-2 border-slate-900">
-                    <AlertTriangle size={16} aria-hidden="true" />{r.restriction} (واجهتين) — لا تشمل باقي الجوانب
+                    <AlertTriangle size={16} aria-hidden="true" />{r.restriction} ({tr("واجهتين) — لا تشمل باقي الجوانب")}
                   </div>
                 )}
               </div>
-              <div className="text-left shrink-0">
+              <div className="text-end shrink-0">
                 <div className={cx(sizes.sm, t.bigNum, 'tabular-nums')}><Money k={r.net} /></div>
-                <div className={cx('text-xs', t.cardMuted)}>{fmt.num(r.count)} قيد</div>
+                <div className={cx('text-xs', t.cardMuted)}>{fmt.num(r.count)} {tr("قيد")}</div>
               </div>
             </div>
             {r.id !== UNASSIGNED && (
@@ -2815,21 +3334,21 @@ function PhasesPage() {
                 <ProgressBar pct={r.pct} status={r.status} />
                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold">
                   <span>
-                    {r.pct === null ? 'لا توجد ميزانية' : `${fmt.num(Math.round(r.pct))}% من الميزانية`}
-                    {r.status === 'warn' && <span className={cx('mr-2', t.warnText)}>· اقتربت من الحد</span>}
+                    {r.pct === null ? tr("لا توجد ميزانية") : `${fmt.num(Math.round(r.pct))}% ${tr("من الميزانية")}`}
+                    {r.status === 'warn' && <span className={cx('ms-2', t.warnText)}>· {tr("اقتربت من الحد")}</span>}
                   </span>
-                  {r.over > 0 && <span className={cx('inline-flex items-center gap-1', t.dangerText)}><AlertTriangle size={16} aria-hidden="true" />تجاوز بـ <Money k={r.over} /></span>}
+                  {r.over > 0 && <span className={cx('inline-flex items-center gap-1', t.dangerText)}><AlertTriangle size={16} aria-hidden="true" />{tr("تجاوز بـ")} <Money k={r.over} /></span>}
                 </div>
                 {editing === r.id ? (
                   <div className="flex gap-2 items-end">
-                    <Field label="الميزانية (ج.م)" className="flex-1"><MoneyInput k={budgetK} onChange={setBudgetK} /></Field>
-                    <Btn variant="primary" icon={Check} onClick={() => { updateSettings({ phaseBudgets: { ...data.settings.phaseBudgets, [r.id]: Math.max(0, budgetK || 0) } }); setEditing(null); }}>حفظ</Btn>
-                    <Btn onClick={() => setEditing(null)}>إلغاء</Btn>
+                    <Field label={tr("الميزانية (ج.م)")} className="flex-1"><MoneyInput k={budgetK} onChange={setBudgetK} /></Field>
+                    <Btn variant="primary" icon={Check} onClick={() => { updateSettings({ phaseBudgets: { ...data.settings.phaseBudgets, [r.id]: Math.max(0, budgetK || 0) } }); setEditing(null); }}>{tr("حفظ")}</Btn>
+                    <Btn onClick={() => setEditing(null)}>{tr("إلغاء")}</Btn>
                   </div>
                 ) : (
                   <div className="flex items-center justify-between gap-2">
-                    <span className={cx('text-sm', t.cardMuted)}>الميزانية: <Money k={r.budget} /></span>
-                    <Btn size="sm" icon={Pencil} onClick={() => { setEditing(r.id); setBudgetK(r.budget); }}>تعديل الميزانية</Btn>
+                    <span className={cx('text-sm', t.cardMuted)}>{tr("الميزانية")}: <Money k={r.budget} /></span>
+                    <Btn size="sm" icon={Pencil} onClick={() => { setEditing(r.id); setBudgetK(r.budget); }}>{tr("تعديل الميزانية")}</Btn>
                   </div>
                 )}
               </>
@@ -2845,7 +3364,7 @@ function PhasesPage() {
           </Card>
         );
       })}
-      {data.entries.length === 0 && <EmptyState icon={Layers} title="لا توجد مصروفات على المراحل" text="سجّل أول قيد وحدّد مرحلته لتتابع الميزانية." onAction={() => go('entry')} />}
+      {data.entries.length === 0 && <EmptyState icon={Layers} title={tr("لا توجد مصروفات على المراحل")} text={tr("سجّل أول قيد وحدّد مرحلته لتتابع الميزانية.")} onAction={() => go('entry')} />}
     </div>
   );
 }
@@ -2856,14 +3375,14 @@ function MaterialsPage() {
   const { t, fmt } = useTheme();
   const groups = useMemo(() => selectMaterials(data.entries), [data.entries]);
   const tot = groups.reduce((s, g) => ({ gross: s.gross + g.gross, red: s.red + g.reductions, net: s.net + g.net }), { gross: 0, red: 0, net: 0 });
-  if (!groups.length) return (<div className="space-y-4"><PageHeader title="المواد" icon={Package} /><EmptyState icon={Package} title="لا توجد مواد مسجّلة" text="سجّل مشتريات الطوب والأسمنت والرمل وستُجمَّع هنا حسب الصنف." onAction={() => go('entry')} /></div>);
+  if (!groups.length) return (<div className="space-y-4"><PageHeader title={tr("المواد")} icon={Package} /><EmptyState icon={Package} title={tr("لا توجد مواد مسجّلة")} text={tr("سجّل مشتريات الطوب والأسمنت والرمل وستُجمَّع هنا حسب الصنف.")} onAction={() => go('entry')} /></div>);
   return (
     <div className="space-y-4">
-      <PageHeader title="المواد" subtitle="مجمّعة حسب الصنف مع متوسط السعر المرجّح" icon={Package} />
+      <PageHeader title={tr("المواد")} subtitle={tr("مجمّعة حسب الصنف مع متوسط السعر المرجّح")} icon={Package} />
       <Card className="grid grid-cols-3 gap-2 text-center">
-        <div><div className={cx('text-xs font-bold', t.cardMuted)}>الإجمالي</div><div className="font-extrabold tabular-nums"><Money k={tot.gross} /></div></div>
-        <div><div className={cx('text-xs font-bold', t.cardMuted)}>مرتجع/خصم</div><div className={cx('font-extrabold tabular-nums', t.dangerText)}><Money k={tot.red} /></div></div>
-        <div><div className={cx('text-xs font-bold', t.cardMuted)}>الصافي</div><div className="font-extrabold tabular-nums"><Money k={tot.net} /></div></div>
+        <div><div className={cx('text-xs font-bold', t.cardMuted)}>{tr("الإجمالي")}</div><div className="font-extrabold tabular-nums"><Money k={tot.gross} /></div></div>
+        <div><div className={cx('text-xs font-bold', t.cardMuted)}>{tr("مرتجع/خصم")}</div><div className={cx('font-extrabold tabular-nums', t.dangerText)}><Money k={tot.red} /></div></div>
+        <div><div className={cx('text-xs font-bold', t.cardMuted)}>{tr("الصافي")}</div><div className="font-extrabold tabular-nums"><Money k={tot.net} /></div></div>
       </Card>
       <div className="space-y-2 lg:hidden">
         {groups.map((g) => (
@@ -2871,33 +3390,33 @@ function MaterialsPage() {
             <div className="flex justify-between gap-2"><div className="font-extrabold break-words min-w-0">{g.item}</div><div className="font-extrabold tabular-nums shrink-0"><Money k={g.net} /></div></div>
             <div className="flex flex-wrap gap-1">{g.phases.map((p) => <PhaseBadge key={p} phase={p} />)}</div>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
-              <dt className={t.cardMuted}>الكمية</dt><dd className="font-bold tabular-nums">{fmt.num(g.netQty)} {g.unit}{g.returnedQty > 0 && <span className={cx('text-xs', t.cardMuted)}> (اشترينا {fmt.num(g.qty)})</span>}</dd>
-              <dt className={t.cardMuted}>متوسط سعر الوحدة</dt><dd className="font-bold tabular-nums">{g.avgPrice !== null ? formatMoneyApprox(g.avgPrice, fmt.numerals) : '—'}</dd>
-              <dt className={t.cardMuted}>الإجمالي</dt><dd className="font-bold tabular-nums"><Money k={g.gross} /></dd>
-              <dt className={t.cardMuted}>الخصم والمرتجع</dt><dd className={cx('font-bold tabular-nums', g.reductions ? t.dangerText : '')}><Money k={g.reductions} /></dd>
+              <dt className={t.cardMuted}>{tr("الكمية")}</dt><dd className="font-bold tabular-nums">{fmt.num(g.netQty)} {tr(g.unit)}{g.returnedQty > 0 && <span className={cx('text-xs', t.cardMuted)}> ({tr("اشترينا")} {fmt.num(g.qty)})</span>}</dd>
+              <dt className={t.cardMuted}>{tr("متوسط سعر الوحدة")}</dt><dd className="font-bold tabular-nums">{g.avgPrice !== null ? formatMoneyApprox(g.avgPrice, fmt.numerals) : '—'}</dd>
+              <dt className={t.cardMuted}>{tr("الإجمالي")}</dt><dd className="font-bold tabular-nums"><Money k={g.gross} /></dd>
+              <dt className={t.cardMuted}>{tr("الخصم والمرتجع")}</dt><dd className={cx('font-bold tabular-nums', g.reductions ? t.dangerText : '')}><Money k={g.reductions} /></dd>
             </dl>
           </Card>
         ))}
       </div>
       <Card className="hidden lg:block p-0 overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className={cx('border-b-2 text-right', t.divider)}>
-            <tr className="font-extrabold">{['الصنف', 'المراحل', 'الكمية', 'الوحدة', 'متوسط سعر الوحدة (مرجّح)', 'الإجمالي', 'الخصم والمرتجع', 'الصافي'].map((h) => <th key={h} className="p-3 whitespace-nowrap">{h}</th>)}</tr>
+          <thead className={cx('border-b-2 text-start', t.divider)}>
+            <tr className="font-extrabold">{[tr("الصنف"), tr("المراحل"), tr("الكمية"), tr("الوحدة"), tr("متوسط سعر الوحدة (مرجّح)"), tr("الإجمالي"), tr("الخصم والمرتجع"), tr("الصافي")].map((h) => <th key={h} className="p-3 whitespace-nowrap">{h}</th>)}</tr>
           </thead>
           <tbody>
             {groups.map((g) => (
               <tr key={g.key} className={cx('border-b', t.divider)}>
                 <td className="p-3 font-bold">{g.item}</td>
                 <td className="p-3"><div className="flex flex-wrap gap-1">{g.phases.map((p) => <PhaseBadge key={p} phase={p} />)}</div></td>
-                <td className="p-3 tabular-nums">{fmt.num(g.netQty)}{g.returnedQty > 0 && <div className={cx('text-xs', t.cardMuted)}>اشترينا {fmt.num(g.qty)} · رجّعنا {fmt.num(g.returnedQty)}</div>}</td>
-                <td className="p-3">{g.unit || '—'}</td>
+                <td className="p-3 tabular-nums">{fmt.num(g.netQty)}{g.returnedQty > 0 && <div className={cx('text-xs', t.cardMuted)}>{tr("اشترينا")} {fmt.num(g.qty)} · {tr("رجّعنا")} {fmt.num(g.returnedQty)}</div>}</td>
+                <td className="p-3">{tr(g.unit) || '—'}</td>
                 <td className="p-3 tabular-nums">{g.avgPrice !== null ? formatMoneyApprox(g.avgPrice, fmt.numerals) : '—'}</td>
                 <td className="p-3 tabular-nums"><Money k={g.gross} /></td>
                 <td className={cx('p-3 tabular-nums', g.reductions ? t.dangerText : '')}><Money k={g.reductions} /></td>
                 <td className="p-3 tabular-nums font-extrabold"><Money k={g.net} /></td>
               </tr>
             ))}
-            <tr className="font-black"><td className="p-3" colSpan={5}>المجموع</td><td className="p-3 tabular-nums"><Money k={tot.gross} /></td><td className="p-3 tabular-nums"><Money k={tot.red} /></td><td className="p-3 tabular-nums"><Money k={tot.net} /></td></tr>
+            <tr className="font-black"><td className="p-3" colSpan={5}>{tr("المجموع")}</td><td className="p-3 tabular-nums"><Money k={tot.gross} /></td><td className="p-3 tabular-nums"><Money k={tot.red} /></td><td className="p-3 tabular-nums"><Money k={tot.net} /></td></tr>
           </tbody>
         </table>
       </Card>
@@ -2911,27 +3430,27 @@ function LaborPage() {
   const { t, fmt } = useTheme();
   const lab = useMemo(() => selectLabor(data.entries, data.parties), [data]);
   const [open, setOpen] = useState(null);
-  if (!lab.byPhase.length) return (<div className="space-y-4"><PageHeader title="العمالة" icon={HardHat} /><EmptyState icon={HardHat} title="لا توجد مصنعيات أو يوميات" text="سجّل دفعات المقاولين ويوميات العمال وستُجمَّع هنا." onAction={() => go('entry')} /></div>);
+  if (!lab.byPhase.length) return (<div className="space-y-4"><PageHeader title={tr("العمالة")} icon={HardHat} /><EmptyState icon={HardHat} title={tr("لا توجد مصنعيات أو يوميات")} text={tr("سجّل دفعات المقاولين ويوميات العمال وستُجمَّع هنا.")} onAction={() => go('entry')} /></div>);
   return (
     <div className="space-y-4">
-      <PageHeader title="العمالة" subtitle={`الإجمالي: ${fmt.money(lab.total)}`} icon={HardHat} />
-      <SectionTitle icon={Layers}>حسب المرحلة</SectionTitle>
+      <PageHeader title={tr("العمالة")} subtitle={`${tr("الإجمالي")}: ${fmt.money(lab.total)}`} icon={HardHat} />
+      <SectionTitle icon={Layers}>{tr("حسب المرحلة")}</SectionTitle>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {lab.byPhase.map((r) => (
           <Card key={r.id}>
             <div className="flex justify-between gap-2 items-start">
-              <div className="min-w-0"><div className="flex items-center gap-2 flex-wrap">{r.id !== UNASSIGNED && <Badge>{r.id}</Badge>}<span className="font-extrabold">{r.name}</span></div><div className={cx('text-xs mt-1', t.cardMuted)}>{fmt.num(r.count)} قيد</div></div>
+              <div className="min-w-0"><div className="flex items-center gap-2 flex-wrap">{r.id !== UNASSIGNED && <Badge>{r.id}</Badge>}<span className="font-extrabold">{r.name}</span></div><div className={cx('text-xs mt-1', t.cardMuted)}>{fmt.num(r.count)} {tr("قيد")}</div></div>
               <div className="font-extrabold tabular-nums shrink-0"><Money k={r.net} /></div>
             </div>
           </Card>
         ))}
       </div>
-      <SectionTitle icon={Users}>حسب المقاول / العامل</SectionTitle>
+      <SectionTitle icon={Users}>{tr("حسب المقاول / العامل")}</SectionTitle>
       <div className="space-y-2">
         {lab.byParty.map((r) => (
           <Card key={r.id}>
-            <button type="button" className="w-full flex justify-between gap-2 items-center min-h-11 text-right" onClick={() => setOpen(open === r.id ? null : r.id)} aria-expanded={open === r.id}>
-              <div className="min-w-0"><div className="font-extrabold">{r.name}</div><div className={cx('text-xs', t.cardMuted)}>{r.kind ? PARTY_KIND_LABEL[r.kind] : ''} · {fmt.num(r.count)} قيد · {r.phases.join('، ') || UNASSIGNED_LABEL}</div></div>
+            <button type="button" className="w-full flex justify-between gap-2 items-center min-h-11 text-start" onClick={() => setOpen(open === r.id ? null : r.id)} aria-expanded={open === r.id}>
+              <div className="min-w-0"><div className="font-extrabold">{r.name}</div><div className={cx('text-xs', t.cardMuted)}>{r.kind ? PARTY_KIND_LABEL[r.kind] : ''} · {fmt.num(r.count)} {tr("قيد")} · {r.phases.join(tr("، ")) || UNASSIGNED_LABEL}</div></div>
               <div className="flex items-center gap-2 shrink-0"><span className="font-extrabold tabular-nums"><Money k={r.net} /></span>{open === r.id ? <ChevronUp size={18} /> : <ChevronDown size={18} />}</div>
             </button>
             {open === r.id && <div className="mt-2 space-y-2">{r.entries.sort(sortNewestFirst).map((e) => <EntryCard key={e.id} e={e} data={data} compact />)}</div>}
@@ -2949,13 +3468,13 @@ function MiscPage() {
   const m = useMemo(() => selectMisc(data.entries), [data.entries]);
   return (
     <div className="space-y-4">
-      <PageHeader title="النثريات" subtitle="قائمة يومية مجمّعة بالتاريخ" icon={Coffee} />
+      <PageHeader title={tr("النثريات")} subtitle={tr("قائمة يومية مجمّعة بالتاريخ")} icon={Coffee} />
       <div className="grid grid-cols-2 gap-3">
-        <Card><div className={cx('text-sm font-bold', t.cardMuted)}>هذا الأسبوع</div><div className={cx(sizes.sm, t.bigNum, 'tabular-nums')}><Money k={m.weekTotal} /></div><div className={cx('text-xs', t.cardMuted)}>من السبت {formatDateShort(m.weekStart, fmt.numerals)}</div></Card>
-        <Card><div className={cx('text-sm font-bold', t.cardMuted)}>هذا الشهر</div><div className={cx(sizes.sm, t.bigNum, 'tabular-nums')}><Money k={m.monthTotal} /></div><div className={cx('text-xs', t.cardMuted)}>الإجمالي الكلي: {fmt.money(m.total)}</div></Card>
+        <Card><div className={cx('text-sm font-bold', t.cardMuted)}>{tr("هذا الأسبوع")}</div><div className={cx(sizes.sm, t.bigNum, 'tabular-nums')}><Money k={m.weekTotal} /></div><div className={cx('text-xs', t.cardMuted)}>{tr("من السبت")} {formatDateShort(m.weekStart, fmt.numerals)}</div></Card>
+        <Card><div className={cx('text-sm font-bold', t.cardMuted)}>{tr("هذا الشهر")}</div><div className={cx(sizes.sm, t.bigNum, 'tabular-nums')}><Money k={m.monthTotal} /></div><div className={cx('text-xs', t.cardMuted)}>{tr("الإجمالي الكلي")}: {fmt.money(m.total)}</div></Card>
       </div>
       {m.days.length === 0 ? (
-        <EmptyState icon={Coffee} title="لا توجد نثريات" text="الشاي والإكراميات والمواصلات والعدّة تظهر هنا يوماً بيوم." onAction={() => go('entry')} />
+        <EmptyState icon={Coffee} title={tr("لا توجد نثريات")} text={tr("الشاي والإكراميات والمواصلات والعدّة تظهر هنا يوماً بيوم.")} onAction={() => go('entry')} />
       ) : m.days.map((d) => (
         <Card key={d.date}>
           <div className={cx('flex justify-between items-center pb-2 mb-2 border-b', t.divider)}>
@@ -2965,7 +3484,7 @@ function MiscPage() {
           <ul className="space-y-1">
             {d.entries.map((e) => (
               <li key={e.id} className="flex justify-between gap-2 text-sm">
-                <span className="min-w-0 break-words">{e.item}{e.notes ? <span className={t.cardMuted}> — {e.notes}</span> : null} {e.type !== 'expense' && <TypeBadge type={e.type} />}</span>
+                <span className="min-w-0 break-words">{e.item}{e.notes ? <span className={t.cardMuted}> — {tr(e.notes)}</span> : null} {e.type !== 'expense' && <TypeBadge type={e.type} />}</span>
                 <span className={cx('tabular-nums font-bold shrink-0', e.type !== 'expense' ? t.dangerText : '')}><Money k={signedTotal(e)} /></span>
               </li>
             ))}
@@ -2993,7 +3512,7 @@ const csvCell = (v) => {
 function buildCSV(data) {
   const partyName = (id) => data.parties.find((p) => p.id === id)?.name || '';
   const byId = new Map(data.entries.map((e) => [e.id, e]));
-  const head = ['التاريخ', 'النوع', 'الصنف', 'الكمية', 'الوحدة', 'سعر الوحدة (ج.م)', 'الإجمالي (ج.م)', 'الأثر على الصافي (ج.م)', 'الفئة', 'المرحلة', 'الطرف', 'مرتبط بـ', 'ملاحظات', 'النص الأصلي', 'تجريبي'];
+  const head = [tr("التاريخ"), tr("النوع"), tr("الصنف"), tr("الكمية"), tr("الوحدة"), tr("سعر الوحدة (ج.م)"), tr("الإجمالي (ج.م)"), tr("الأثر على الصافي (ج.م)"), tr("الفئة"), tr("المرحلة"), tr("الطرف"), tr("مرتبط بـ"), tr("ملاحظات"), tr("النص الأصلي"), tr("تجريبي")];
   const rows = [...data.entries].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt).map((e) => {
     const l = e.linkedEntryId ? byId.get(e.linkedEntryId) : null;
     return [
@@ -3001,11 +3520,11 @@ function buildCSV(data) {
       e.unitPrice !== null && e.unitPrice !== undefined ? fromKurush(e.unitPrice).toFixed(2) : '',
       fromKurush(e.total).toFixed(2), fromKurush(signedTotal(e)).toFixed(2),
       CATEGORY_LABEL[e.category], e.phase ? `${e.phase} ${getPhase(e.phase).short}` : UNASSIGNED_LABEL,
-      partyName(e.partyId), l ? `${l.date} ${l.item}` : '', e.notes || '', e.rawText || '', e.isDemo ? 'نعم' : '',
+      partyName(e.partyId), l ? `${l.date} ${l.item}` : '', e.notes || '', e.rawText || '', e.isDemo ? tr("نعم") : '',
     ];
   });
   const t = selectTotals(data.entries, data.settings);
-  const summary = [[], ['الملخص'], ['القيمة التأسيسية', fromKurush(t.baseline).toFixed(2)], ['إجمالي المصروفات', fromKurush(t.gross).toFixed(2)], ['المرتجعات والخصومات', fromKurush(t.reductions).toFixed(2)], ['صافي الاستكمال', fromKurush(t.net).toFixed(2)], ['القيمة التراكمية', fromKurush(t.cumulative).toFixed(2)]];
+  const summary = [[], [tr("الملخص")], [tr("القيمة التأسيسية"), fromKurush(t.baseline).toFixed(2)], [tr("إجمالي المصروفات"), fromKurush(t.gross).toFixed(2)], [tr("المرتجعات والخصومات"), fromKurush(t.reductions).toFixed(2)], [tr("صافي الاستكمال"), fromKurush(t.net).toFixed(2)], [tr("القيمة التراكمية"), fromKurush(t.cumulative).toFixed(2)]];
   return `﻿${[head, ...rows, ...summary].map((r) => r.map(csvCell).join(',')).join('\r\n')}`;
 }
 
@@ -3028,38 +3547,38 @@ function ExportPage() {
         if (!v.ok) { setError(v.errors); return; }
         setError(null); setPending(migrate(parsed));
       } catch (e) {
-        setError(['الملف ليس JSON صالحاً']);
+        setError([tr("الملف ليس JSON صالحاً")]);
       }
     };
-    reader.onerror = () => setError(['تعذّرت قراءة الملف']);
+    reader.onerror = () => setError([tr("تعذّرت قراءة الملف")]);
     reader.readAsText(file, 'utf-8');
   };
   return (
     <div className="space-y-4">
-      <PageHeader title="التصدير والنسخ الاحتياطي" icon={Download} />
+      <PageHeader title={tr("التصدير والنسخ الاحتياطي")} icon={Download} />
       <Card className="space-y-3">
-        <h3 className="font-extrabold flex items-center gap-2"><FileText size={18} aria-hidden="true" />ملف Excel (CSV)</h3>
-        <p className={cx('text-sm', t.cardMuted)}>كل القيود بترميز UTF-8 مع BOM حتى يظهر العربي سليماً عند فتحه في Excel مباشرة.</p>
-        <Btn variant="primary" icon={Download} onClick={() => { downloadFile(`حسابات-العمارة-${stamp}.csv`, buildCSV(data), 'text/csv;charset=utf-8'); notify('تم تصدير ملف CSV'); }} disabled={!data.entries.length}>تصدير CSV</Btn>
+        <h3 className="font-extrabold flex items-center gap-2"><FileText size={18} aria-hidden="true" />{tr("ملف Excel (CSV")})</h3>
+        <p className={cx('text-sm', t.cardMuted)}>{tr("كل القيود بترميز UTF-8 مع BOM حتى يظهر العربي سليماً عند فتحه في Excel مباشرة")}.</p>
+        <Btn variant="primary" icon={Download} onClick={() => { downloadFile(`${tr("حسابات-العمارة")}-${stamp}.csv`, buildCSV(data), 'text/csv;charset=utf-8'); notify(tr("تم تصدير ملف CSV")); }} disabled={!data.entries.length}>{tr("تصدير CSV")}</Btn>
       </Card>
       <Card className="space-y-3">
-        <h3 className="font-extrabold flex items-center gap-2"><Database size={18} aria-hidden="true" />نسخة احتياطية كاملة (JSON)</h3>
-        <p className={cx('text-sm', t.cardMuted)}>تشمل القيود والأطراف والإعدادات. احفظها على Google Drive أو واتساب بشكل دوري.</p>
+        <h3 className="font-extrabold flex items-center gap-2"><Database size={18} aria-hidden="true" />{tr("نسخة احتياطية كاملة (JSON")})</h3>
+        <p className={cx('text-sm', t.cardMuted)}>{tr("تشمل القيود والأطراف والإعدادات. احفظها على Google Drive أو واتساب بشكل دوري")}.</p>
         <div className="flex flex-wrap gap-2">
-          <Btn variant="dark" icon={Download} onClick={() => { downloadFile(`نسخة-احتياطية-العمارة-${stamp}.json`, JSON.stringify({ ...data, exportedAt: new Date().toISOString() }, null, 2), 'application/json'); notify('تم حفظ النسخة الاحتياطية'); }}>حفظ نسخة احتياطية</Btn>
-          <Btn icon={Upload} onClick={() => fileRef.current && fileRef.current.click()}>استعادة من ملف</Btn>
+          <Btn variant="dark" icon={Download} onClick={() => { downloadFile(`${tr("نسخة-احتياطية-العمارة")}-${stamp}.json`, JSON.stringify({ ...data, exportedAt: new Date().toISOString() }, null, 2), 'application/json'); notify(tr("تم حفظ النسخة الاحتياطية")); }}>{tr("حفظ نسخة احتياطية")}</Btn>
+          <Btn icon={Upload} onClick={() => fileRef.current && fileRef.current.click()}>{tr("استعادة من ملف")}</Btn>
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={onFile} />
         </div>
-        {error && <ul className={cx('rounded-xl p-3 text-sm font-bold', t.dangerBox)} role="alert"><li>لم تتم الاستعادة — الملف غير صالح:</li>{error.map((e) => <li key={e}>• {e}</li>)}</ul>}
+        {error && <ul className={cx('rounded-xl p-3 text-sm font-bold', t.dangerBox)} role="alert"><li>{tr("لم تتم الاستعادة — الملف غير صالح")}:</li>{error.map((e) => <li key={e}>• {tr(e)}</li>)}</ul>}
       </Card>
       <Card className="space-y-3">
-        <h3 className="font-extrabold flex items-center gap-2"><Printer size={18} aria-hidden="true" />تقرير PDF</h3>
-        <p className={cx('text-sm', t.cardMuted)}>اطبع التقرير أو اختر "حفظ كـ PDF" من نافذة الطباعة: ترويسة المشروع، الملخص المالي، وجدول لكل مرحلة.</p>
-        <Btn icon={Printer} onClick={() => window.print()}>طباعة التقرير</Btn>
+        <h3 className="font-extrabold flex items-center gap-2"><Printer size={18} aria-hidden="true" />{tr("تقرير PDF")}</h3>
+        <p className={cx('text-sm', t.cardMuted)}>{tr("اطبع التقرير أو اختر \"حفظ كـ PDF\" من نافذة الطباعة: ترويسة المشروع، الملخص المالي، وجدول لكل مرحلة")}.</p>
+        <Btn icon={Printer} onClick={() => window.print()}>{tr("طباعة التقرير")}</Btn>
       </Card>
       <ConfirmDialog
-        open={!!pending} title="استعادة النسخة الاحتياطية" danger confirmLabel="استبدال البيانات"
-        message={pending ? `سيتم استبدال كل البيانات الحالية (${fmt.num(data.entries.length)} قيد) بالنسخة المختارة (${fmt.num(pending.entries.length)} قيد، ${fmt.num(pending.parties.length)} طرف). يُنصح بحفظ نسخة من البيانات الحالية أولاً.` : ''}
+        open={!!pending} title={tr("استعادة النسخة الاحتياطية")} danger confirmLabel={tr("استبدال البيانات")}
+        message={pending ? `${tr("سيتم استبدال كل البيانات الحالية")} (${fmt.num(data.entries.length)} ${tr("قيد) بالنسخة المختارة")} (${fmt.num(pending.entries.length)} ${tr("قيد")}${tr("، ")}${fmt.num(pending.parties.length)} ${tr("طرف). يُنصح بحفظ نسخة من البيانات الحالية أولاً")}.` : ''}
         onCancel={() => setPending(null)} onConfirm={() => { restoreData(pending); setPending(null); }}
       />
     </div>
@@ -3074,15 +3593,15 @@ function ParserTestPanel() {
   const show = (v) => (v === null || v === undefined ? '∅' : typeof v === 'object' ? JSON.stringify(v) : String(v));
   return (
     <div className="space-y-3">
-      <Btn variant="dark" icon={FlaskConical} onClick={() => setResults(runParserTests())}>اختبار المحلل</Btn>
+      <Btn variant="dark" icon={FlaskConical} onClick={() => setResults(runParserTests())}>{tr("اختبار المحلل")}</Btn>
       {results && (
         <div className="space-y-2">
-          <div className={cx('font-black text-lg', passed === results.length ? t.okText : t.dangerText)}>{passed} / {results.length} نجحت</div>
+          <div className={cx('font-black text-lg', passed === results.length ? t.okText : t.dangerText)}>{passed} / {results.length} {tr("نجحت")}</div>
           {results.map((r) => (
             <div key={r.name} className={cx('rounded-xl p-3 border-2', r.pass ? 'border-emerald-700' : 'border-red-700')}>
               <div className="font-bold flex items-start gap-2">
-                <span className={cx('text-lg leading-none', r.pass ? t.okText : t.dangerText)} aria-label={r.pass ? 'نجحت' : 'فشلت'}>{r.pass ? '✓' : '✗'}</span>
-                <span className="min-w-0 break-words">{r.input}{r.fixture && <span className={cx('text-xs font-semibold', t.cardMuted)}> (مع قيود: {r.fixture === 'bricks' ? 'فاتورتَي طوب' : 'طوب + أسمنت'})</span>}</span>
+                <span className={cx('text-lg leading-none', r.pass ? t.okText : t.dangerText)} aria-label={r.pass ? tr("نجحت") : tr("فشلت")}>{r.pass ? '✓' : '✗'}</span>
+                <span className="min-w-0 break-words">{r.input}{r.fixture && <span className={cx('text-xs font-semibold', t.cardMuted)}> ({tr("مع قيود")}: {r.fixture === 'bricks' ? tr("فاتورتَي طوب") : tr("طوب + أسمنت")})</span>}</span>
               </div>
               {!r.pass && (
                 <ul className="mt-2 text-xs space-y-1" dir="ltr">
@@ -3099,7 +3618,7 @@ function ParserTestPanel() {
 
 function SettingsPage() {
   const { data, updateSettings, clearDemo, clearAll, mode, updateParty, deleteParty } = useApp();
-  const { t, fmt } = useTheme();
+  const { t, fmt, lang, setLang } = useTheme();
   const [baselineK, setBaselineK] = useState(data.settings.baseline);
   const [confirmBaseline, setConfirmBaseline] = useState(false);
   const [confirmDemo, setConfirmDemo] = useState(false);
@@ -3110,48 +3629,51 @@ function SettingsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="الإعدادات" icon={SettingsIcon} />
+      <PageHeader title={tr("الإعدادات")} icon={SettingsIcon} />
       <AccountCard />
       <ProjectCard />
       <Card className="space-y-3">
-        <h3 className="font-extrabold">القيمة التأسيسية</h3>
-        <p className={cx('text-sm', t.cardMuted)}>قيمة الأرض والهيكل الخرساني فقط — منفصلة محاسبياً عن مصروفات الاستكمال.</p>
+        <h3 className="font-extrabold">{tr("القيمة التأسيسية")}</h3>
+        <p className={cx('text-sm', t.cardMuted)}>{tr("قيمة الأرض والهيكل الخرساني فقط — منفصلة محاسبياً عن مصروفات الاستكمال")}.</p>
         <div className="flex gap-2 items-end">
-          <Field label="القيمة (ج.م)" className="flex-1"><MoneyInput k={baselineK} onChange={setBaselineK} /></Field>
-          <Btn variant="primary" disabled={!baselineK || baselineK === data.settings.baseline} onClick={() => setConfirmBaseline(true)}>حفظ</Btn>
+          <Field label={tr("القيمة (ج.م)")} className="flex-1"><MoneyInput k={baselineK} onChange={setBaselineK} /></Field>
+          <Btn variant="primary" disabled={!baselineK || baselineK === data.settings.baseline} onClick={() => setConfirmBaseline(true)}>{tr("حفظ")}</Btn>
         </div>
       </Card>
       <Card className="space-y-4">
-        <h3 className="font-extrabold">العرض</h3>
-        <Field label="نوع الأرقام">
+        <h3 className="font-extrabold">{tr("العرض")}</h3>
+        <Field label="اللغة / Language">
+          <Segmented options={[{ id: 'ar', label: 'العربية' }, { id: 'en', label: 'English' }]} value={lang} onChange={setLang} />
+        </Field>
+        <Field label={tr("نوع الأرقام")}>
           <Segmented options={[{ id: 'latin', label: '1,234' }, { id: 'arabic', label: '١٬٢٣٤' }]} value={data.settings.numerals} onChange={(v) => updateSettings({ numerals: v })} />
         </Field>
-        <Field label="وضع الإضاءة العالية (للشمس)">
-          <Segmented options={[{ id: false, label: 'عادي' }, { id: true, label: 'إضاءة عالية' }]} value={data.settings.highContrast} onChange={(v) => updateSettings({ highContrast: v })} />
+        <Field label={tr("وضع الإضاءة العالية (للشمس)")}>
+          <Segmented options={[{ id: false, label: tr("عادي") }, { id: true, label: tr("إضاءة عالية") }]} value={data.settings.highContrast} onChange={(v) => updateSettings({ highContrast: v })} />
         </Field>
       </Card>
       <Card className="space-y-3">
-        <h3 className="font-extrabold flex items-center gap-2"><FlaskConical size={18} aria-hidden="true" />اختبار المحلل</h3>
+        <h3 className="font-extrabold flex items-center gap-2"><FlaskConical size={18} aria-hidden="true" />{tr("اختبار المحلل")}</h3>
         <ParserTestPanel />
         <div className={cx('text-sm font-bold p-3 space-y-1', t.inset)}>
-          <div>فحص سلامة الحسابات:</div>
-          {[['التأسيسية + الصافي = التراكمية', integrity.equation], ['مجموع المراحل = الصافي', integrity.phasesMatch], ['مجموع الفئات = الصافي', integrity.categoriesMatch], ['كل المبالغ أعداد صحيحة بالقروش', integrity.allInteger]].map(([l, ok]) => (
+          <div>{tr("فحص سلامة الحسابات")}:</div>
+          {[[tr("التأسيسية + الصافي = التراكمية"), integrity.equation], [tr("مجموع المراحل = الصافي"), integrity.phasesMatch], [tr("مجموع الفئات = الصافي"), integrity.categoriesMatch], [tr("كل المبالغ أعداد صحيحة بالقروش"), integrity.allInteger]].map(([l, ok]) => (
             <div key={l} className={ok ? t.okText : t.dangerText}>{ok ? '✓' : '✗'} {l}</div>
           ))}
         </div>
       </Card>
       <Card className="space-y-3">
-        <h3 className="font-extrabold flex items-center gap-2"><Users size={18} aria-hidden="true" />الأطراف</h3>
-        {data.parties.length === 0 ? <p className={cx('text-sm', t.cardMuted)}>لا توجد أطراف بعد — تُضاف من بطاقة التأكيد أو الإدخال اليدوي.</p> : (
+        <h3 className="font-extrabold flex items-center gap-2"><Users size={18} aria-hidden="true" />{tr("الأطراف")}</h3>
+        {data.parties.length === 0 ? <p className={cx('text-sm', t.cardMuted)}>{tr("لا توجد أطراف بعد — تُضاف من بطاقة التأكيد أو الإدخال اليدوي")}.</p> : (
           <ul className="space-y-2">
             {data.parties.map((p) => {
               const used = data.entries.some((e) => e.partyId === p.id);
               return (
                 <li key={p.id} className={cx('p-2 grid grid-cols-1 sm:grid-cols-4 gap-2 items-center', t.inset)}>
-                  <TextInput value={p.name} onChange={(e) => updateParty(p.id, { name: e.target.value })} aria-label="اسم الطرف" />
-                  <Select value={p.kind} onChange={(e) => updateParty(p.id, { kind: e.target.value })} aria-label="نوع الطرف">{PARTY_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}</Select>
-                  <TextInput value={p.phone || ''} inputMode="tel" dir="ltr" placeholder="الموبايل" onChange={(e) => updateParty(p.id, { phone: e.target.value })} aria-label="رقم الموبايل" />
-                  <Btn size="sm" icon={Trash2} disabled={used} title={used ? 'مرتبط بقيود' : ''} onClick={() => deleteParty(p.id)}>{used ? 'مرتبط بقيود' : 'حذف'}</Btn>
+                  <TextInput value={p.name} onChange={(e) => updateParty(p.id, { name: e.target.value })} aria-label={tr("اسم الطرف")} />
+                  <Select value={p.kind} onChange={(e) => updateParty(p.id, { kind: e.target.value })} aria-label={tr("نوع الطرف")}>{PARTY_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}</Select>
+                  <TextInput value={p.phone || ''} inputMode="tel" dir="ltr" placeholder={tr("الموبايل")} onChange={(e) => updateParty(p.id, { phone: e.target.value })} aria-label={tr("رقم الموبايل")} />
+                  <Btn size="sm" icon={Trash2} disabled={used} title={used ? tr("مرتبط بقيود") : ''} onClick={() => deleteParty(p.id)}>{used ? tr("مرتبط بقيود") : tr("حذف")}</Btn>
                 </li>
               );
             })}
@@ -3159,27 +3681,27 @@ function SettingsPage() {
         )}
       </Card>
       <Card className="space-y-3">
-        <h3 className="font-extrabold">البيانات</h3>
-        <p className={cx('text-sm', t.cardMuted)}>التخزين: {mode === 'storage' ? 'على هذا الجهاز (localStorage)' : 'في الذاكرة فقط — صدّر نسخة احتياطية'}</p>
+        <h3 className="font-extrabold">{tr("البيانات")}</h3>
+        <p className={cx('text-sm', t.cardMuted)}>{tr("التخزين")}: {mode === 'storage' ? tr("على هذا الجهاز (localStorage)") : tr("في الذاكرة فقط — صدّر نسخة احتياطية")}</p>
         <div className="flex flex-wrap gap-2">
-          <Btn icon={Trash2} disabled={!demoCount} onClick={() => setConfirmDemo(true)}>مسح البيانات التجريبية{demoCount ? ` (${fmt.num(demoCount)})` : ''}</Btn>
-          <Btn variant="danger" icon={Trash2} onClick={() => { setClearStep(1); setClearText(''); }}>مسح الكل</Btn>
+          <Btn icon={Trash2} disabled={!demoCount} onClick={() => setConfirmDemo(true)}>{tr("مسح البيانات التجريبية")}{demoCount ? ` (${fmt.num(demoCount)})` : ''}</Btn>
+          <Btn variant="danger" icon={Trash2} onClick={() => { setClearStep(1); setClearText(''); }}>{tr("مسح الكل")}</Btn>
         </div>
       </Card>
-      <p className={cx('text-xs text-center', t.pageMuted)}>{PROJECT.name} · {PROJECT.location} · أرض {fmt.num(PROJECT.plotArea)} م² · الدور {fmt.num(FLOOR_AREA_M2)} م² × {fmt.num(FLOORS_COUNT)}{PROJECT.details ? ` · ${PROJECT.details}` : ''}</p>
+      <p className={cx('text-xs text-center', t.pageMuted)}>{PROJECT.name} · {PROJECT.location} · {tr("أرض")} {fmt.num(PROJECT.plotArea)} {tr("م² · الدور")} {fmt.num(FLOOR_AREA_M2)} {tr("م²")} × {fmt.num(FLOORS_COUNT)}{PROJECT.details ? ` · ${PROJECT.details}` : ''}</p>
 
-      <ConfirmDialog open={confirmBaseline} title="تعديل القيمة التأسيسية" confirmLabel="تأكيد التعديل"
-        message={`سيتم تغيير القيمة التأسيسية من ${fmt.money(data.settings.baseline)} إلى ${fmt.money(baselineK)}. هذا يغيّر القيمة التراكمية للعمارة ولا يمسّ مصروفات الاستكمال.`}
+      <ConfirmDialog open={confirmBaseline} title={tr("تعديل القيمة التأسيسية")} confirmLabel={tr("تأكيد التعديل")}
+        message={`${tr("سيتم تغيير القيمة التأسيسية من")} ${fmt.money(data.settings.baseline)} ${tr("إلى")} ${fmt.money(baselineK)}. ${tr("هذا يغيّر القيمة التراكمية للعمارة ولا يمسّ مصروفات الاستكمال")}.`}
         onCancel={() => setConfirmBaseline(false)} onConfirm={() => { updateSettings({ baseline: Math.round(baselineK) }); setConfirmBaseline(false); }} />
-      <ConfirmDialog open={confirmDemo} title="مسح البيانات التجريبية" danger confirmLabel="مسح التجريبي"
-        message="سيتم حذف القيود والأطراف التجريبية فقط. قيودك أنت لن تتأثر."
+      <ConfirmDialog open={confirmDemo} title={tr("مسح البيانات التجريبية")} danger confirmLabel={tr("مسح التجريبي")}
+        message={tr("سيتم حذف القيود والأطراف التجريبية فقط. قيودك أنت لن تتأثر.")}
         onCancel={() => setConfirmDemo(false)} onConfirm={() => { clearDemo(); setConfirmDemo(false); }} />
-      <ConfirmDialog open={clearStep === 1} title="مسح كل البيانات؟" danger confirmLabel="متابعة"
-        message="سيتم حذف كل القيود والأطراف وإعادة الإعدادات للوضع الافتراضي. لا يمكن التراجع بعد ذلك إلا من نسخة احتياطية."
+      <ConfirmDialog open={clearStep === 1} title={tr("مسح كل البيانات؟")} danger confirmLabel={tr("متابعة")}
+        message={tr("سيتم حذف كل القيود والأطراف وإعادة الإعدادات للوضع الافتراضي. لا يمكن التراجع بعد ذلك إلا من نسخة احتياطية.")}
         onCancel={() => setClearStep(0)} onConfirm={() => setClearStep(2)} />
-      <ConfirmDialog open={clearStep === 2} title="تأكيد نهائي" danger confirmLabel="مسح الكل نهائياً" confirmDisabled={clearText.trim() !== 'مسح الكل'}
+      <ConfirmDialog open={clearStep === 2} title={tr("تأكيد نهائي")} danger confirmLabel={tr("مسح الكل نهائياً")} confirmDisabled={clearText.trim() !== tr("مسح الكل")}
         onCancel={() => setClearStep(0)} onConfirm={() => { clearAll(); setClearStep(0); }}>
-        <Field label='اكتب "مسح الكل" للتأكيد'><TextInput value={clearText} onChange={(e) => setClearText(e.target.value)} /></Field>
+        <Field label={tr("اكتب \"مسح الكل\" للتأكيد")}><TextInput value={clearText} onChange={(e) => setClearText(e.target.value)} /></Field>
       </ConfirmDialog>
     </div>
   );
@@ -3203,11 +3725,11 @@ function ProjectCard() {
   const removePhase = (i) => setP((x) => ({ ...x, phases: x.phases.filter((_, j) => j !== i) }));
   const save = () => {
     const errs = [];
-    if (!String(p.name || '').trim()) errs.push('اكتب اسم المشروع');
-    if (!(Number(p.floorArea) > 0)) errs.push('مساحة الدور يجب أن تكون أكبر من صفر');
-    if (!(Number(p.floors) > 0)) errs.push('عدد الأدوار يجب أن يكون أكبر من صفر');
-    if (!p.phases.length) errs.push('أضف مرحلة واحدة على الأقل');
-    if (p.phases.some((ph) => !String(ph.name || '').trim())) errs.push('اكتب اسم كل مرحلة');
+    if (!String(p.name || '').trim()) errs.push(tr("اكتب اسم المشروع"));
+    if (!(Number(p.floorArea) > 0)) errs.push(tr("مساحة الدور يجب أن تكون أكبر من صفر"));
+    if (!(Number(p.floors) > 0)) errs.push(tr("عدد الأدوار يجب أن يكون أكبر من صفر"));
+    if (!p.phases.length) errs.push(tr("أضف مرحلة واحدة على الأقل"));
+    if (p.phases.some((ph) => !String(ph.name || '').trim())) errs.push(tr("اكتب اسم كل مرحلة"));
     if (errs.length) { setMsg({ err: true, text: errs.join(' · ') }); return; }
     const clean = {
       ...p, name: p.name.trim(), floorArea: Number(p.floorArea), floors: Number(p.floors), plotArea: Number(p.plotArea) || 0,
@@ -3221,60 +3743,60 @@ function ProjectCard() {
     const budgets = { ...data.settings.phaseBudgets };
     clean.phases.forEach((ph) => { if (budgets[ph.id] === undefined) budgets[ph.id] = 0; });
     updateSettings({ project: clean, phaseBudgets: budgets });
-    setMsg({ err: false, text: 'تم حفظ بيانات المشروع' });
+    setMsg({ err: false, text: tr("تم حفظ بيانات المشروع") });
   };
   const numField = (label, key, suffix) => (
     <Field label={label}><NumberInput value={p[key] === '' ? null : p[key]} onChange={(v) => set({ [key]: v ?? '' })} placeholder={suffix} /></Field>
   );
   return (
     <Card className="space-y-3">
-      <button type="button" className="w-full flex items-center justify-between gap-2 min-h-11 text-right" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+      <button type="button" className="w-full flex items-center justify-between gap-2 min-h-11 text-start" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <span className="min-w-0">
-          <span className="font-extrabold flex items-center gap-2"><Building2 size={18} aria-hidden="true" />بيانات المشروع</span>
-          <span className={cx('block text-sm', t.cardMuted)}>{saved.name} · {saved.location} · {fmt.num(saved.floors)} × {fmt.num(saved.floorArea)} م² · {fmt.num(saved.phases.length)} مراحل</span>
+          <span className="font-extrabold flex items-center gap-2"><Building2 size={18} aria-hidden="true" />{tr("بيانات المشروع")}</span>
+          <span className={cx('block text-sm', t.cardMuted)}>{tr(saved.name)} · {tr(saved.location)} · {fmt.num(saved.floors)} × {fmt.num(saved.floorArea)} {tr("م²")} · {fmt.num(saved.phases.length)} {tr("مراحل")}</span>
         </span>
         {open ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
       </button>
       {open && (
         <div className="space-y-4">
-          <p className={cx('text-sm', t.cardMuted)}>كل حساب له بيانات مشروعه. المساحة وعدد الأدوار يدخلان في حساب تكلفة المتر، والمراحل وكلماتها يستخدمها المحلّل الذكي لتحديد مرحلة كل قيد.</p>
+          <p className={cx('text-sm', t.cardMuted)}>{tr("كل حساب له بيانات مشروعه. المساحة وعدد الأدوار يدخلان في حساب تكلفة المتر، والمراحل وكلماتها يستخدمها المحلّل الذكي لتحديد مرحلة كل قيد")}.</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label="اسم المشروع"><TextInput value={p.name} onChange={(e) => set({ name: e.target.value })} /></Field>
-            <Field label="العنوان"><TextInput value={p.location} onChange={(e) => set({ location: e.target.value })} /></Field>
-            <Field label="وصف المبنى"><TextInput value={p.building} onChange={(e) => set({ building: e.target.value })} placeholder="مثال: أرضي + 3 أدوار" /></Field>
-            <Field label="تفاصيل أخرى (اختياري)"><TextInput value={p.details || ''} onChange={(e) => set({ details: e.target.value })} /></Field>
+            <Field label={tr("اسم المشروع")}><TextInput value={p.name} onChange={(e) => set({ name: e.target.value })} /></Field>
+            <Field label={tr("العنوان")}><TextInput value={p.location} onChange={(e) => set({ location: e.target.value })} /></Field>
+            <Field label={tr("وصف المبنى")}><TextInput value={p.building} onChange={(e) => set({ building: e.target.value })} placeholder={tr("مثال: أرضي + 3 أدوار")} /></Field>
+            <Field label={tr("تفاصيل أخرى (اختياري)")}><TextInput value={p.details || ''} onChange={(e) => set({ details: e.target.value })} /></Field>
           </div>
           <div className="grid grid-cols-3 gap-2">
-            {numField('مساحة الدور (م²)', 'floorArea', '136')}
-            {numField('عدد الأدوار', 'floors', '5')}
-            {numField('مساحة الأرض (م²)', 'plotArea', '310')}
+            {numField(tr("مساحة الدور (م²)"), 'floorArea', '136')}
+            {numField(tr("عدد الأدوار"), 'floors', '5')}
+            {numField(tr("مساحة الأرض (م²)"), 'plotArea', '310')}
           </div>
-          <div className={cx('text-sm font-bold p-2', t.inset)}>إجمالي المسطح: {fmt.num((Number(p.floorArea) || 0) * (Number(p.floors) || 0))} م²</div>
+          <div className={cx('text-sm font-bold p-2', t.inset)}>{tr("إجمالي المسطح")}: {fmt.num((Number(p.floorArea) || 0) * (Number(p.floors) || 0))} {tr("م²")}</div>
           <div className="space-y-3">
-            <div className="font-extrabold">المراحل</div>
+            <div className="font-extrabold">{tr("المراحل")}</div>
             {p.phases.map((ph, i) => (
               <div key={ph.id} className={cx('p-3 space-y-2', t.inset)}>
                 <div className="flex items-center justify-between gap-2">
                   <Badge>{ph.id}</Badge>
-                  <Btn size="sm" icon={Trash2} disabled={used.has(ph.id) || p.phases.length <= 1} title={used.has(ph.id) ? 'عليها قيود' : ''} onClick={() => removePhase(i)}>{used.has(ph.id) ? 'عليها قيود' : 'حذف'}</Btn>
+                  <Btn size="sm" icon={Trash2} disabled={used.has(ph.id) || p.phases.length <= 1} title={used.has(ph.id) ? tr("عليها قيود") : ''} onClick={() => removePhase(i)}>{used.has(ph.id) ? tr("عليها قيود") : tr("حذف")}</Btn>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <Field label="اسم المرحلة"><TextInput value={ph.name} onChange={(e) => setPhase(i, { name: e.target.value })} /></Field>
-                  <Field label="اسم مختصر"><TextInput value={ph.short || ''} onChange={(e) => setPhase(i, { short: e.target.value })} /></Field>
-                  <Field label="ملاحظة ظاهرة (اختياري)"><TextInput value={ph.restriction || ''} onChange={(e) => setPhase(i, { restriction: e.target.value })} placeholder="مثال: جنبين فقط" /></Field>
+                  <Field label={tr("اسم المرحلة")}><TextInput value={ph.name} onChange={(e) => setPhase(i, { name: e.target.value })} /></Field>
+                  <Field label={tr("اسم مختصر")}><TextInput value={ph.short || ''} onChange={(e) => setPhase(i, { short: e.target.value })} /></Field>
+                  <Field label={tr("ملاحظة ظاهرة (اختياري)")}><TextInput value={ph.restriction || ''} onChange={(e) => setPhase(i, { restriction: e.target.value })} placeholder={tr("مثال: جنبين فقط")} /></Field>
                 </div>
-                <Field label="كلمات تدل على المرحلة (مفصولة بفاصلة)" hint={typeof ph.keywords === 'string' ? '' : 'القاموس الافتراضي مُفعَّل — عدّله لتخصيصه'}>
+                <Field label={tr("كلمات تدل على المرحلة (مفصولة بفاصلة)")} hint={typeof ph.keywords === 'string' ? '' : tr("القاموس الافتراضي مُفعَّل — عدّله لتخصيصه")}>
                   <textarea rows={2} className={cx(t.input, 'w-full p-2 text-sm')} value={typeof ph.keywords === 'string' ? ph.keywords : builtinKeywordsText(ph.id)}
-                    onChange={(e) => setPhase(i, { keywords: e.target.value })} placeholder="مثال: سباكة، مواسير، خلاطات" />
+                    onChange={(e) => setPhase(i, { keywords: e.target.value })} placeholder={tr("مثال: سباكة، مواسير، خلاطات")} />
                 </Field>
               </div>
             ))}
-            <Btn icon={Plus} onClick={addPhase}>إضافة مرحلة</Btn>
+            <Btn icon={Plus} onClick={addPhase}>{tr("إضافة مرحلة")}</Btn>
           </div>
           {msg && <p className={cx('text-sm font-bold', msg.err ? t.dangerText : t.okText)} role="status">{msg.text}</p>}
           <div className="flex gap-2">
-            <Btn variant="primary" icon={Check} className="flex-1" onClick={save}>حفظ بيانات المشروع</Btn>
-            <Btn onClick={() => { setP(JSON.parse(JSON.stringify(saved))); setMsg(null); }}>إلغاء التعديل</Btn>
+            <Btn variant="primary" icon={Check} className="flex-1" onClick={save}>{tr("حفظ بيانات المشروع")}</Btn>
+            <Btn onClick={() => { setP(JSON.parse(JSON.stringify(saved))); setMsg(null); }}>{tr("إلغاء التعديل")}</Btn>
           </div>
         </div>
       )}
@@ -3288,12 +3810,12 @@ function MorePage() {
   const { t } = useTheme();
   return (
     <div className="space-y-4">
-      <PageHeader title="المزيد" icon={MoreHorizontal} />
+      <PageHeader title={tr("المزيد")} icon={MoreHorizontal} />
       <div className="grid grid-cols-1 gap-2">
         {NAV_ITEMS.filter((n) => n.mobile === 'more').map((n) => (
-          <button key={n.id} type="button" onClick={() => go(n.id)} className={cx(t.card, 'p-4 min-h-14 flex items-center justify-between gap-3 text-right')}>
+          <button key={n.id} type="button" onClick={() => go(n.id)} className={cx(t.card, 'p-4 min-h-14 flex items-center justify-between gap-3 text-start')}>
             <span className="flex items-center gap-3 font-extrabold text-lg"><n.icon size={22} aria-hidden="true" />{n.label}</span>
-            <ChevronLeft size={20} aria-hidden="true" />
+            <ChevronLeft size={20} className="ltr:rotate-180" aria-hidden="true" />
           </button>
         ))}
       </div>
@@ -3309,35 +3831,35 @@ function PrintReport({ data }) {
   const partyName = (id) => data.parties.find((p) => p.id === id)?.name || '';
   const m = (k) => formatMoney(k, n);
   return (
-    <div className="hidden print:block bg-white text-black p-6 text-sm" dir="rtl" style={{ fontFamily: "'Cairo','Tajawal',sans-serif" }}>
+    <div className="hidden print:block bg-white text-black p-6 text-sm" dir={isEN() ? 'ltr' : 'rtl'} style={{ fontFamily: "'Cairo','Tajawal',sans-serif" }}>
       <div className="border-b-2 border-black pb-3 mb-4">
-        <h1 className="text-2xl font-black">تقرير حسابات {PROJECT.name}</h1>
-        <div>{PROJECT.location} · {PROJECT.building} · الدور {formatNumber(FLOOR_AREA_M2, n)} م² · أرض {formatNumber(PROJECT.plotArea, n)} م²</div>
-        <div>تاريخ الطباعة: {formatDate(todayISO(), n, { weekday: true })}</div>
+        <h1 className="text-2xl font-black">{tr("تقرير حسابات")} {PROJECT.name}</h1>
+        <div>{PROJECT.location} · {PROJECT.building} · {tr("الدور")} {formatNumber(FLOOR_AREA_M2, n)} {tr("م² · أرض")} {formatNumber(PROJECT.plotArea, n)} {tr("م²")}</div>
+        <div>{tr("تاريخ الطباعة")}: {formatDate(todayISO(), n, { weekday: true })}</div>
       </div>
-      <h2 className="text-lg font-black mb-2">الملخص المالي</h2>
+      <h2 className="text-lg font-black mb-2">{tr("الملخص المالي")}</h2>
       <table className="w-full mb-4 border-collapse">
         <tbody>
-          {[['القيمة التأسيسية (الأرض + الهيكل)', totals.baseline], ['إجمالي مصروفات الاستكمال', totals.gross], ['المرتجعات والخصومات', totals.reductions], ['صافي تكلفة الاستكمال', totals.net], ['القيمة التراكمية للعمارة', totals.cumulative]].map(([l, v]) => (
+          {[[tr("القيمة التأسيسية (الأرض + الهيكل)"), totals.baseline], [tr("إجمالي مصروفات الاستكمال"), totals.gross], [tr("المرتجعات والخصومات"), totals.reductions], [tr("صافي تكلفة الاستكمال"), totals.net], [tr("القيمة التراكمية للعمارة"), totals.cumulative]].map(([l, v]) => (
             <tr key={l}><td className="border border-black p-1 font-bold">{l}</td><td className="border border-black p-1">{m(v)}</td></tr>
           ))}
-          <tr><td className="border border-black p-1 font-bold">تكلفة الاستكمال لكل م² ({formatNumber(TOTAL_FLOOR_AREA_M2, n)} م²)</td><td className="border border-black p-1">{formatMoneyApprox(totals.costPerM2, n)}</td></tr>
+          <tr><td className="border border-black p-1 font-bold">{tr("تكلفة الاستكمال لكل م²")} ({formatNumber(TOTAL_FLOOR_AREA_M2, n)} {tr("م²")})</td><td className="border border-black p-1">{formatMoneyApprox(totals.costPerM2, n)}</td></tr>
         </tbody>
       </table>
       {phases.filter((p) => p.count > 0).map((p) => {
         const list = data.entries.filter((e) => (p.id === UNASSIGNED ? !e.phase : e.phase === p.id)).sort((a, b) => a.date.localeCompare(b.date));
         return (
           <div key={p.id} className="mb-4" style={{ breakInside: 'avoid-page' }}>
-            <h3 className="font-black">{p.id !== UNASSIGNED ? `${p.id} — ` : ''}{p.name}{p.restriction ? ` (${p.restriction})` : ''} · الصافي {m(p.net)}{p.budget ? ` من ميزانية ${m(p.budget)}` : ''}</h3>
+            <h3 className="font-black">{p.id !== UNASSIGNED ? `${p.id} — ` : ''}{p.name}{p.restriction ? ` (${p.restriction})` : ''} · {tr("الصافي")} {m(p.net)}{p.budget ? ` ${tr("من ميزانية")} ${m(p.budget)}` : ''}</h3>
             <table className="w-full border-collapse text-xs">
-              <thead><tr>{['التاريخ', 'النوع', 'الصنف', 'الكمية', 'سعر الوحدة', 'الإجمالي', 'الطرف'].map((h) => <th key={h} className="border border-black p-1 text-right">{h}</th>)}</tr></thead>
+              <thead><tr>{[tr("التاريخ"), tr("النوع"), tr("الصنف"), tr("الكمية"), tr("سعر الوحدة"), tr("الإجمالي"), tr("الطرف")].map((h) => <th key={h} className="border border-black p-1 text-start">{h}</th>)}</tr></thead>
               <tbody>
                 {list.map((e) => (
                   <tr key={e.id}>
                     <td className="border border-black p-1">{formatDateShort(e.date, n)}</td>
                     <td className="border border-black p-1">{TYPE_LABEL[e.type]}</td>
                     <td className="border border-black p-1">{e.item}</td>
-                    <td className="border border-black p-1">{e.quantity ? `${formatNumber(e.quantity, n)} ${e.unit || ''}` : ''}</td>
+                    <td className="border border-black p-1">{e.quantity ? `${formatNumber(e.quantity, n)} ${tr(e.unit || '')}` : ''}</td>
                     <td className="border border-black p-1">{e.unitPrice !== null && e.unitPrice !== undefined ? m(e.unitPrice) : ''}</td>
                     <td className="border border-black p-1">{isReduction(e) ? '−' : ''}{m(e.total)}</td>
                     <td className="border border-black p-1">{partyName(e.partyId)}</td>
@@ -3360,39 +3882,40 @@ const AUTH_ERRORS = {
   'auth/operation-not-allowed': 'تسجيل الدخول بـ Google غير مفعّل في Firebase ← Authentication ← Sign-in method.',
   'permission-denied': 'Firestore رفض الوصول — راجع قواعد الأمان (Rules).',
 };
-const authErrorText = (code) => (code ? (AUTH_ERRORS[code] || `حدث خطأ (${code}). حاول مرة أخرى.`) : null);
+const authErrorText = (code) => (code ? (tr(AUTH_ERRORS[code]) || `${tr("حدث خطأ")} (${code}). ${tr("حاول مرة أخرى")}.`) : null);
 
 function SyncBadge() {
   const app = useApp();
   if (!app || !app.cloudEnabled) return null;
   const { cloudUid, sync } = app;
   let label; let cls; let Icon;
-  if (!cloudUid) { label = 'على الجهاز فقط'; cls = 'bg-slate-200 text-slate-900'; Icon = Database; }
-  else if (sync.error) { label = 'خطأ مزامنة'; cls = 'bg-red-700 text-white'; Icon = AlertTriangle; }
-  else if (sync.pending || sync.fromCache) { label = 'بانتظار النت'; cls = 'bg-amber-500 text-slate-900'; Icon = RotateCcw; }
-  else { label = 'متزامن'; cls = 'bg-emerald-700 text-white'; Icon = CheckCircle2; }
+  if (!cloudUid) { label = tr("على الجهاز فقط"); cls = 'bg-slate-200 text-slate-900'; Icon = Database; }
+  else if (sync.error) { label = tr("خطأ مزامنة"); cls = 'bg-red-700 text-white'; Icon = AlertTriangle; }
+  else if (sync.pending || sync.fromCache) { label = tr("بانتظار النت"); cls = 'bg-amber-500 text-slate-900'; Icon = RotateCcw; }
+  else { label = tr("متزامن"); cls = 'bg-emerald-700 text-white'; Icon = CheckCircle2; }
   // التباين: slate-900/slate-200 = 14.5:1، white/red-700 = 6.47:1، slate-900/amber-500 = 8.31:1، white/emerald-700 = 5.48:1
   return <span className={cx('inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-xs font-bold whitespace-nowrap', cls)} role="status"><Icon size={12} aria-hidden="true" />{label}</span>;
 }
 
 function GateScreen({ mode, slow, error, onSignIn, onLocal }) {
-  const { t } = useTheme();
+  const { t, lang } = useTheme();
   return (
-    <div dir="rtl" lang="ar" className={cx(t.page, 'min-h-screen w-full flex items-center justify-center p-4')} style={{ fontFamily: "'Cairo','Tajawal',system-ui,sans-serif" }}>
+    <div dir={lang === 'en' ? 'ltr' : 'rtl'} lang={lang} className={cx(t.page, 'min-h-screen w-full flex items-center justify-center p-4 relative')} style={{ fontFamily: "'Cairo','Tajawal',system-ui,sans-serif" }}>
+      <div className="absolute top-3 end-3"><LangToggle /></div>
       <div className={cx(t.card, 'w-full max-w-md p-6 space-y-4 text-center')}>
         <div className={cx('mx-auto w-16 h-16 rounded-full flex items-center justify-center', t.inset)}><Building2 size={32} aria-hidden="true" /></div>
-        <h1 className="text-2xl font-black">حسابات استكمال العمارة</h1>
+        <h1 className="text-2xl font-black">{tr("حسابات استكمال العمارة")}</h1>
         {mode === 'signin' ? (
           <>
-            <p className={cx('text-base', t.cardMuted)}>سجّل الدخول بنفس حساب Google على الموبايل والكمبيوتر، وكل قيد تسجّله يظهر على الجهازين. التطبيق يشتغل من غير نت ويزامن أول ما النت يرجع.</p>
-            <Btn variant="primary" size="lg" icon={User} className="w-full" onClick={onSignIn}>الدخول بحساب Google</Btn>
-            <button type="button" className={cx('min-h-11 text-sm font-bold underline', t.cardMuted)} onClick={onLocal}>استخدام بدون حساب (على هذا الجهاز فقط)</button>
+            <p className={cx('text-base', t.cardMuted)}>{tr("سجّل الدخول بنفس حساب Google على الموبايل والكمبيوتر، وكل قيد تسجّله يظهر على الجهازين. التطبيق يشتغل من غير نت ويزامن أول ما النت يرجع")}.</p>
+            <Btn variant="primary" size="lg" icon={User} className="w-full" onClick={onSignIn}>{tr("الدخول بحساب Google")}</Btn>
+            <button type="button" className={cx('min-h-11 text-sm font-bold underline', t.cardMuted)} onClick={onLocal}>{tr("استخدام بدون حساب (على هذا الجهاز فقط")})</button>
           </>
         ) : (
           <>
-            <p className="text-base font-bold flex items-center justify-center gap-2"><RotateCcw size={18} className="animate-spin" aria-hidden="true" />جاري تحميل بياناتك…</p>
-            {slow && <p className={cx('text-sm', t.cardMuted)}>التحميل بياخد وقت أطول من المعتاد. أول فتح على أي جهاز محتاج إنترنت؛ بعد كده يشتغل أوفلاين.</p>}
-            {slow && <button type="button" className={cx('min-h-11 text-sm font-bold underline', t.cardMuted)} onClick={onLocal}>متابعة بدون مزامنة</button>}
+            <p className="text-base font-bold flex items-center justify-center gap-2"><RotateCcw size={18} className="animate-spin" aria-hidden="true" />{tr("جاري تحميل بياناتك…")}</p>
+            {slow && <p className={cx('text-sm', t.cardMuted)}>{tr("التحميل بياخد وقت أطول من المعتاد. أول فتح على أي جهاز محتاج إنترنت؛ بعد كده يشتغل أوفلاين")}.</p>}
+            {slow && <button type="button" className={cx('min-h-11 text-sm font-bold underline', t.cardMuted)} onClick={onLocal}>{tr("متابعة بدون مزامنة")}</button>}
           </>
         )}
         {error && <p className={cx('rounded-xl p-3 text-sm font-bold', t.dangerBox)} role="alert">{authErrorText(error)}</p>}
@@ -3407,18 +3930,18 @@ function AccountCard() {
   if (!cloudEnabled) return null;
   return (
     <Card className="space-y-3">
-      <h3 className="font-extrabold flex items-center gap-2"><Users size={18} aria-hidden="true" />المزامنة بين الأجهزة <SyncBadge /></h3>
+      <h3 className="font-extrabold flex items-center gap-2"><Users size={18} aria-hidden="true" />{tr("المزامنة بين الأجهزة")} <SyncBadge /></h3>
       {cloudUid ? (
         <>
-          <p className="text-sm">مسجّل باسم: <span className="font-bold" dir="ltr">{user.email || user.displayName}</span></p>
-          <p className={cx('text-sm', t.cardMuted)}>افتح الموقع على أي جهاز وسجّل بنفس الحساب لتظهر نفس البيانات. القيود المسجّلة بدون نت تُرفع تلقائياً عند رجوع الاتصال.</p>
+          <p className="text-sm">{tr("مسجّل باسم")}: <span className="font-bold" dir="ltr">{user.email || user.displayName}</span></p>
+          <p className={cx('text-sm', t.cardMuted)}>{tr("افتح الموقع على أي جهاز وسجّل بنفس الحساب لتظهر نفس البيانات. القيود المسجّلة بدون نت تُرفع تلقائياً عند رجوع الاتصال")}.</p>
           {sync.error && <p className={cx('text-sm font-bold', t.dangerText)}>{authErrorText(sync.error)}</p>}
-          <Btn icon={X} onClick={doSignOut}>تسجيل الخروج</Btn>
+          <Btn icon={X} onClick={doSignOut}>{tr("تسجيل الخروج")}</Btn>
         </>
       ) : (
         <>
-          <p className={cx('text-sm', t.cardMuted)}>البيانات الآن على هذا الجهاز فقط. سجّل الدخول بحساب Google لربط الموبايل والكمبيوتر؛ أول دخول يرفع بيانات هذا الجهاز للحساب.</p>
-          <Btn variant="primary" icon={User} onClick={() => { chooseLocalOnly(false); doSignIn(); }}>الدخول بحساب Google</Btn>
+          <p className={cx('text-sm', t.cardMuted)}>{tr("البيانات الآن على هذا الجهاز فقط. سجّل الدخول بحساب Google لربط الموبايل والكمبيوتر؛ أول دخول يرفع بيانات هذا الجهاز للحساب")}.</p>
+          <Btn variant="primary" icon={User} onClick={() => { chooseLocalOnly(false); doSignIn(); }}>{tr("الدخول بحساب Google")}</Btn>
         </>
       )}
     </Card>
@@ -3456,11 +3979,15 @@ function useFonts() {
 
 export default function App() {
   useFonts();
+  // اللغة تفضيل للجهاز (مش بتتزامن) — تُحفظ محلياً
+  const [lang, setLangState] = useState(() => { try { return window.localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'ar'; } catch (e) { return 'ar'; } });
+  const setLang = useCallback((v) => { setLangState(v); try { window.localStorage.setItem(LANG_KEY, v); } catch (e) { /* تجاهل */ } }, []);
+  setLanguage(lang);
   const [boot] = useState(() => (typeof window === 'undefined' ? { data: createEmptyData(), mode: 'memory', error: null } : loadData()));
   const [data, setData] = useState(boot.data);
   const dataRef = useRef(boot.data);
   const [mode, setMode] = useState(boot.mode);
-  const [storageMsg, setStorageMsg] = useState(boot.error || (boot.mode === 'memory' ? 'التخزين غير متاح في هذا المتصفح — البيانات في الذاكرة فقط وستضيع عند إغلاق الصفحة. صدّر نسخة احتياطية.' : null));
+  const [storageMsg, setStorageMsg] = useState(boot.error || (boot.mode === 'memory' ? tr("التخزين غير متاح في هذا المتصفح — البيانات في الذاكرة فقط وستضيع عند إغلاق الصفحة. صدّر نسخة احتياطية.") : null));
   const [page, setPage] = useState('dashboard');
   const [toast, setToast] = useState(null);
   const undoRef = useRef(null);
@@ -3521,7 +4048,7 @@ export default function App() {
     if (mode !== 'storage' || cloudUid) return;
     if (!saveData(data)) {
       setMode('memory');
-      setStorageMsg('تعذّر الحفظ على الجهاز (المساحة ممتلئة أو التخزين معطّل) — البيانات في الذاكرة فقط. صدّر نسخة احتياطية.');
+      setStorageMsg(tr("تعذّر الحفظ على الجهاز (المساحة ممتلئة أو التخزين معطّل) — البيانات في الذاكرة فقط. صدّر نسخة احتياطية."));
     }
   }, [data, mode, cloudUid]);
 
@@ -3543,6 +4070,8 @@ export default function App() {
   const numerals = data.settings.numerals;
   const theme = useMemo(() => ({
     hc,
+    lang,
+    setLang,
     t: hc ? TOKENS.hc : TOKENS.normal,
     sizes: hc ? NUM_SIZES.hc : NUM_SIZES.normal,
     fmt: {
@@ -3551,7 +4080,7 @@ export default function App() {
       num: (v, d) => formatNumber(v, numerals, d ?? 3),
       date: (iso, o) => formatDate(iso, numerals, o),
     },
-  }), [hc, numerals]);
+  }), [hc, numerals, lang, setLang]);
   const t = theme.t;
 
   const go = useCallback((id) => { setPage(id); if (typeof window !== 'undefined') window.scrollTo({ top: 0 }); }, []);
@@ -3574,14 +4103,14 @@ export default function App() {
     const res = draftToEntries(draft, data);
     if (res.errors.length) return { ok: false, errors: res.errors };
     mutate((d) => ({ ...d, entries: [...d.entries, ...res.entries], parties: res.newParty ? [...d.parties, res.newParty] : d.parties }),
-      silent ? 'تم اعتماد القيود' : `تم اعتماد: ${draft.item || TYPE_LABEL[draft.type]}`);
+      silent ? tr("تم اعتماد القيود") : `${tr("تم اعتماد")}: ${draft.item || TYPE_LABEL[draft.type]}`);
     return { ok: true };
   };
   const addEntry = (entry, newParty, instantDiscount = 0) => {
     const party = newParty ? { id: uid('p'), name: newParty.name, kind: newParty.kind, phone: '', isDemo: false } : null;
     const e = { ...entry, partyId: party ? party.id : entry.partyId };
     const extra = instantDiscount > 0 ? [{ ...e, id: uid('e'), createdAt: e.createdAt + 1, type: 'discount', linkedEntryId: e.id, quantity: null, unit: '', unitPrice: null, total: instantDiscount, notes: 'خصم فوري', rawText: '' }] : [];
-    mutate((d) => ({ ...d, entries: [...d.entries, e, ...extra], parties: party ? [...d.parties, party] : d.parties }), `تم حفظ: ${e.item}`);
+    mutate((d) => ({ ...d, entries: [...d.entries, e, ...extra], parties: party ? [...d.parties, party] : d.parties }), `${tr("تم حفظ")}: ${e.item}`);
   };
   const updateEntry = (entry, newParty) => {
     const party = newParty ? { id: uid('p'), name: newParty.name, kind: newParty.kind, phone: '', isDemo: false } : null;
@@ -3595,12 +4124,12 @@ export default function App() {
         if (x.linkedEntryId === e.id) return { ...x, category: e.category, phase: e.phase };
         return x;
       }),
-    }), 'تم حفظ التعديل');
+    }), tr("تم حفظ التعديل"));
     setEditEntry(null);
   };
   const deleteEntries = (ids, message) => mutate((d) => ({ ...d, entries: d.entries.filter((e) => !ids.includes(e.id)) }), message);
-  const unlinkAndDelete = (id) => mutate((d) => ({ ...d, entries: d.entries.filter((e) => e.id !== id).map((e) => (e.linkedEntryId === id ? { ...e, linkedEntryId: null, notes: [e.notes, 'فُكّ ربطه بعد حذف القيد الأصلي'].filter(Boolean).join(' — ') } : e)) }), 'تم الحذف وفك الربط');
-  const updateSettings = (patch) => mutate((d) => ({ ...d, settings: { ...d.settings, ...patch } }), patch.baseline !== undefined ? 'تم تعديل القيمة التأسيسية' : patch.project ? 'تم حفظ بيانات المشروع' : patch.phaseBudgets ? 'تم حفظ الميزانية' : null);
+  const unlinkAndDelete = (id) => mutate((d) => ({ ...d, entries: d.entries.filter((e) => e.id !== id).map((e) => (e.linkedEntryId === id ? { ...e, linkedEntryId: null, notes: [e.notes, 'فُكّ ربطه بعد حذف القيد الأصلي'].filter(Boolean).join(' — ') } : e)) }), tr("تم الحذف وفك الربط"));
+  const updateSettings = (patch) => mutate((d) => ({ ...d, settings: { ...d.settings, ...patch } }), patch.baseline !== undefined ? tr("تم تعديل القيمة التأسيسية") : patch.project ? tr("تم حفظ بيانات المشروع") : patch.phaseBudgets ? tr("تم حفظ الميزانية") : null);
   const clearDemo = () => mutate((d) => {
     const demoIds = new Set(d.entries.filter((e) => e.isDemo).map((e) => e.id));
     return {
@@ -3608,11 +4137,11 @@ export default function App() {
       entries: d.entries.filter((e) => !e.isDemo).map((e) => (demoIds.has(e.linkedEntryId) ? { ...e, linkedEntryId: null } : e)),
       parties: d.parties.filter((p) => !p.isDemo || d.entries.some((e) => !e.isDemo && e.partyId === p.id)),
     };
-  }, 'تم مسح البيانات التجريبية');
-  const clearAll = () => mutate(() => createEmptyData(), 'تم مسح كل البيانات');
-  const restoreData = (d) => mutate(() => migrate(d), 'تمت استعادة النسخة الاحتياطية');
+  }, tr("تم مسح البيانات التجريبية"));
+  const clearAll = () => mutate(() => createEmptyData(), tr("تم مسح كل البيانات"));
+  const restoreData = (d) => mutate(() => migrate(d), tr("تمت استعادة النسخة الاحتياطية"));
   const updateParty = (id, patch) => mutate((d) => ({ ...d, parties: d.parties.map((p) => (p.id === id ? { ...p, ...patch } : p)) }), null);
-  const deleteParty = (id) => mutate((d) => ({ ...d, parties: d.parties.filter((p) => p.id !== id) }), 'تم حذف الطرف');
+  const deleteParty = (id) => mutate((d) => ({ ...d, parties: d.parties.filter((p) => p.id !== id) }), tr("تم حذف الطرف"));
 
   const openEdit = (e) => setEditEntry(e);
   const openReduce = (e) => setReduceDraft(makeReductionDraft(e, data.entries, 'return'));
@@ -3662,43 +4191,47 @@ export default function App() {
     <ThemeCtx.Provider value={theme}>
       <AppCtx.Provider value={appValue}>
         <style>{GLOBAL_CSS}</style>
-        <div dir="rtl" lang="ar" className={cx(t.page, 'min-h-screen w-full overflow-x-hidden print:hidden')} style={{ fontFamily: "'Cairo','Tajawal',system-ui,sans-serif" }}>
+        <div key={lang} dir={lang === 'en' ? 'ltr' : 'rtl'} lang={lang} className={cx(t.page, 'min-h-screen w-full overflow-x-hidden print:hidden')} style={{ fontFamily: "'Cairo','Tajawal',system-ui,sans-serif" }}>
           {/* القائمة الجانبية — من 1024px */}
-          <aside className={cx('hidden lg:flex fixed top-0 right-0 bottom-0 w-64 flex-col z-30 border-l', t.nav, t.navBorder)}>
+          <aside className={cx('hidden lg:flex fixed top-0 start-0 bottom-0 w-64 flex-col z-30 border-e', t.nav, t.navBorder)}>
             <div className="p-5">
-              <div className="font-black text-lg leading-tight">حسابات العمارة</div>
+              <div className="font-black text-lg leading-tight">{tr("حسابات العمارة")}</div>
               <div className="mt-2"><SyncBadge /></div>
               <div className="text-xs mt-1">{PROJECT.location}</div>
             </div>
-            <nav className="flex-1 px-3 space-y-1 overflow-y-auto" aria-label="القائمة الرئيسية">
+            <nav className="flex-1 px-3 space-y-1 overflow-y-auto" aria-label={tr("القائمة الرئيسية")}>
               {NAV_ITEMS.map((n) => (
                 <button key={n.id} type="button" onClick={() => go(n.id)} aria-current={page === n.id ? 'page' : undefined}
-                  className={cx('w-full min-h-11 px-3 rounded-xl flex items-center gap-3 font-bold text-right', page === n.id ? t.navActive : 'hover:bg-slate-800 hover:text-white')}>
+                  className={cx('w-full min-h-11 px-3 rounded-xl flex items-center gap-3 font-bold text-start', page === n.id ? t.navActive : 'hover:bg-slate-800 hover:text-white')}>
                   <n.icon size={20} aria-hidden="true" />{n.label}
                 </button>
               ))}
             </nav>
-            <div className="p-3">
-              <Btn variant={hc ? 'dark' : 'primary'} icon={hc ? Moon : Sun} className="w-full" onClick={() => updateSettings({ highContrast: !hc })}>{hc ? 'الوضع العادي' : 'إضاءة عالية'}</Btn>
+            <div className="p-3 space-y-2">
+              <LangToggle wide />
+              <Btn variant={hc ? 'dark' : 'primary'} icon={hc ? Moon : Sun} className="w-full" onClick={() => updateSettings({ highContrast: !hc })}>{hc ? tr("الوضع العادي") : tr("إضاءة عالية")}</Btn>
             </div>
           </aside>
 
-          <div className="lg:mr-64">
+          <div className="lg:ms-64">
             {/* ترويسة الموبايل */}
             <header className={cx('lg:hidden sticky top-0 z-20 flex items-center justify-between gap-2 px-3 py-2 border-b', t.nav, t.navBorder)}>
               <div className="min-w-0">
-                <div className="font-black leading-tight flex items-center gap-2">حسابات العمارة <SyncBadge /></div>
-                <div className="text-xs truncate">صافي الاستكمال: <span className="font-bold tabular-nums">{theme.fmt.money(selectTotals(data.entries, data.settings).net)}</span></div>
+                <div className="font-black leading-tight flex items-center gap-2">{tr("حسابات العمارة")} <SyncBadge /></div>
+                <div className="text-xs truncate">{tr("صافي الاستكمال")}: <span className="font-bold tabular-nums">{theme.fmt.money(selectTotals(data.entries, data.settings).net)}</span></div>
               </div>
-              <button type="button" onClick={() => updateSettings({ highContrast: !hc })} className={cx('min-h-11 min-w-11 px-3 rounded-xl flex items-center gap-1 font-bold text-sm shrink-0', t.navActive)} aria-label={hc ? 'الوضع العادي' : 'وضع الإضاءة العالية'}>
-                {hc ? <Moon size={18} /> : <Sun size={18} />}{hc ? 'عادي' : 'شمس'}
+              <div className="flex items-center gap-1 shrink-0">
+              <LangToggle />
+              <button type="button" onClick={() => updateSettings({ highContrast: !hc })} className={cx('min-h-11 min-w-11 px-3 rounded-xl flex items-center gap-1 font-bold text-sm shrink-0', t.navActive)} aria-label={hc ? tr("الوضع العادي") : tr("وضع الإضاءة العالية")}>
+                {hc ? <Moon size={18} /> : <Sun size={18} />}{hc ? tr("عادي") : tr("شمس")}
               </button>
+              </div>
             </header>
 
             {storageMsg && (
               <div className="mx-3 mt-3 lg:mx-6 rounded-xl px-3 py-2 text-sm font-bold flex items-start gap-2 bg-amber-500 text-slate-900" role="alert">
-                <AlertTriangle size={16} className="shrink-0 mt-0.5" aria-hidden="true" /><span className="flex-1">{storageMsg}</span>
-                <button type="button" className="min-h-11 min-w-11 -my-2 flex items-center justify-center" onClick={() => setStorageMsg(null)} aria-label="إخفاء التنبيه"><X size={16} /></button>
+                <AlertTriangle size={16} className="shrink-0 mt-0.5" aria-hidden="true" /><span className="flex-1">{tr(storageMsg)}</span>
+                <button type="button" className="min-h-11 min-w-11 -my-2 flex items-center justify-center" onClick={() => setStorageMsg(null)} aria-label={tr("إخفاء التنبيه")}><X size={16} /></button>
               </div>
             )}
 
@@ -3709,14 +4242,14 @@ export default function App() {
 
           {/* زر الميكروفون العائم — يعمل من أي شاشة */}
           <button type="button" onClick={onFab}
-            className={cx('fixed z-30 left-4 bottom-24 lg:bottom-8 lg:left-8 w-16 h-16 rounded-full flex items-center justify-center shadow-xl border-4',
+            className={cx('fixed z-30 end-4 bottom-24 lg:bottom-8 lg:end-8 w-16 h-16 rounded-full flex items-center justify-center shadow-xl border-4',
               speech.listening ? 'bg-red-700 text-white border-white animate-pulse' : 'bg-amber-500 text-slate-900 border-slate-900')}
-            aria-label={speech.listening ? 'إيقاف التسجيل' : 'تسجيل قيد بالصوت'}>
+            aria-label={speech.listening ? tr("إيقاف التسجيل") : tr("تسجيل قيد بالصوت")}>
             {speech.listening ? <MicOff size={28} /> : speech.supported ? <Mic size={28} /> : <PlusCircle size={28} />}
           </button>
 
           {/* الشريط السفلي — موبايل */}
-          <nav className={cx('lg:hidden fixed bottom-0 inset-x-0 z-30 border-t grid grid-cols-5', t.nav, t.navBorder)} aria-label="التنقل">
+          <nav className={cx('lg:hidden fixed bottom-0 inset-x-0 z-30 border-t grid grid-cols-5', t.nav, t.navBorder)} aria-label={tr("التنقل")}>
             {barItems.map((n) => {
               const active = n.id === 'more' ? inMore : page === n.id;
               return (
@@ -3730,11 +4263,11 @@ export default function App() {
 
           <UndoToast toast={toast} onUndo={undo} onClose={() => setToast(null)} />
 
-          <Modal open={!!editEntry} onClose={() => setEditEntry(null)} title="تعديل القيد" wide>
-            {editEntry && <EntryForm key={editEntry.id} data={data} initial={{ ...editEntry, totalManual: true }} submitLabel="حفظ التعديل" onCancel={() => setEditEntry(null)} onSubmit={(e, np) => updateEntry(e, np)} />}
+          <Modal open={!!editEntry} onClose={() => setEditEntry(null)} title={tr("تعديل القيد")} wide>
+            {editEntry && <EntryForm key={editEntry.id} data={data} initial={{ ...editEntry, totalManual: true }} submitLabel={tr("حفظ التعديل")} onCancel={() => setEditEntry(null)} onSubmit={(e, np) => updateEntry(e, np)} />}
           </Modal>
 
-          <Modal open={!!reduceDraft} onClose={() => setReduceDraft(null)} title="مرتجع / خصم" wide>
+          <Modal open={!!reduceDraft} onClose={() => setReduceDraft(null)} title={tr("مرتجع / خصم")} wide>
             {reduceDraft && (
               <ConfirmCard draft={reduceDraft} data={data} index={0} total={1} onChange={setReduceDraft}
                 onApprove={() => { const r = commitDraft(reduceDraft); if (r.ok) setReduceDraft(null); else setReduceDraft({ ...reduceDraft, flags: { ...reduceDraft.flags, commit: r.errors.join(' · ') } }); }} />
@@ -3742,19 +4275,19 @@ export default function App() {
           </Modal>
 
           <ConfirmDialog
-            open={!!deleteTarget && deps.length === 0} title="حذف القيد" danger confirmLabel="حذف"
-            message={deleteTarget ? `هل تريد حذف "${deleteTarget.item}" بقيمة ${theme.fmt.money(deleteTarget.total)}؟ يمكنك التراجع خلال 5 ثوانٍ.` : ''}
-            onCancel={() => setDeleteTarget(null)} onConfirm={() => { deleteEntries([deleteTarget.id], 'تم حذف القيد'); setDeleteTarget(null); }}
+            open={!!deleteTarget && deps.length === 0} title={tr("حذف القيد")} danger confirmLabel={tr("حذف")}
+            message={deleteTarget ? `${tr("هل تريد حذف")} "${deleteTarget.item}" ${tr("بقيمة")} ${theme.fmt.money(deleteTarget.total)}${tr("؟ يمكنك التراجع خلال 5 ثوانٍ")}.` : ''}
+            onCancel={() => setDeleteTarget(null)} onConfirm={() => { deleteEntries([deleteTarget.id], tr("تم حذف القيد")); setDeleteTarget(null); }}
           />
-          <Modal open={!!deleteTarget && deps.length > 0} onClose={() => setDeleteTarget(null)} title="القيد عليه مرتجعات أو خصومات">
+          <Modal open={!!deleteTarget && deps.length > 0} onClose={() => setDeleteTarget(null)} title={tr("القيد عليه مرتجعات أو خصومات")}>
             {deleteTarget && deps.length > 0 && (
               <div className="space-y-3">
-                <p>لا يمكن حذف "{deleteTarget.item}" مباشرة لأن عليه {theme.fmt.num(deps.length)} قيد مرتجع/خصم. اختر:</p>
+                <p>{tr("لا يمكن حذف")} "{deleteTarget.item}" {tr("مباشرة لأن عليه")} {theme.fmt.num(deps.length)} {tr("قيد مرتجع/خصم. اختر")}:</p>
                 <div className="space-y-2">{deps.map((e) => <EntryCard key={e.id} e={e} data={data} compact />)}</div>
                 <div className="flex flex-col gap-2">
-                  <Btn variant="danger" icon={Trash2} onClick={() => { deleteEntries([deleteTarget.id, ...deps.map((e) => e.id)], 'تم حذف القيد ومرتجعاته'); setDeleteTarget(null); }}>حذف القيد مع مرتجعاته وخصوماته</Btn>
-                  <Btn icon={Unlink} onClick={() => { unlinkAndDelete(deleteTarget.id); setDeleteTarget(null); }}>فك الربط ثم حذف القيد فقط</Btn>
-                  <Btn onClick={() => setDeleteTarget(null)}>إلغاء</Btn>
+                  <Btn variant="danger" icon={Trash2} onClick={() => { deleteEntries([deleteTarget.id, ...deps.map((e) => e.id)], tr("تم حذف القيد ومرتجعاته")); setDeleteTarget(null); }}>{tr("حذف القيد مع مرتجعاته وخصوماته")}</Btn>
+                  <Btn icon={Unlink} onClick={() => { unlinkAndDelete(deleteTarget.id); setDeleteTarget(null); }}>{tr("فك الربط ثم حذف القيد فقط")}</Btn>
+                  <Btn onClick={() => setDeleteTarget(null)}>{tr("إلغاء")}</Btn>
                 </div>
               </div>
             )}
