@@ -120,7 +120,14 @@ const EN = {
   "اختر: استرداد نقدي أو رصيد عند المورد": "Choose: cash refund or credit with supplier",
   "المستحقات": "Payables",
   "التكلفة المتوقعة": "Projected cost",
-  "الصورة الافتراضية صورة العمارة. لو اخترت صورة تانية بتتحفظ على الجهاز ده بس، وبتظهر في الرئيسية وخلف كل الصفحات": "The default is the building photo. If you pick another photo it is saved on this device only and shows on the dashboard and behind every page",
+  "ليل · واجهة": "Night · front",
+  "ليل · ناصية": "Night · corner",
+  "نهار": "Day",
+  "صور العمارة": "Building photos",
+  "تبديل تلقائي": "Rotate",
+  "صورة من جهازك": "Photo from your device",
+  "الرجوع لصور العمارة": "Back to building photos",
+  "اختار صورة من صور العمارة، أو خليها تتبدّل لوحدها. ولو اخترت صورة من جهازك بتتحفظ على الجهاز ده بس": "Pick one of the building photos or let them rotate. A photo from your device is saved on this device only",
   "جاري تجهيز النسخة الاحتياطية…": "Preparing backup…",
   "جاري استعادة الصور…": "Restoring photos…",
   "تمت استعادة الصور": "Photos restored",
@@ -3669,7 +3676,22 @@ const compactEGP = (k, numerals) => {
 // --- الخلفية والرسمة (الوضع العادي فقط — الإضاءة العالية تفضل سادة للقراءة في الشمس) ---
 const BG_KEY = 'building-ledger-bg';
 // صورة العمارة الافتراضية (مع التطبيق، بتشتغل أوفلاين) — لو اخترت صورة بتاعتك بتاخد مكانها
-const DEFAULT_BG = './bg/building.jpg';
+const DEFAULT_BG = './bg/night-front.jpg';
+const BG_PICK_KEY = 'building-ledger-bg-pick';
+const BUILTIN_BGS = [
+  { id: 'night-front', src: './bg/night-front.jpg', get label() { return tr('ليل · واجهة'); } },
+  { id: 'night-corner', src: './bg/night-corner.jpg', get label() { return tr('ليل · ناصية'); } },
+  { id: 'day', src: './bg/building.jpg', get label() { return tr('نهار'); } },
+];
+const BG_ROTATE_MS = 9000;
+// طبقات الخلفية: كل الصور فوق بعض، والظاهرة بس اللي شفافيتها 1 (تبديل ناعم)
+function BgLayers({ position }) {
+  const { bgList, bgIndex } = useTheme();
+  return bgList.map((src, i) => (
+    <div key={src} className="absolute inset-0 bg-cover transition-opacity duration-[1500ms] ease-in-out" aria-hidden="true"
+      style={{ backgroundImage: `url(${src})`, backgroundPosition: position, opacity: i === bgIndex ? 1 : 0 }} />
+  ));
+}
 const BLUEPRINT_BG = {
   backgroundColor: '#0b1220',
   backgroundImage: [
@@ -3689,7 +3711,7 @@ function PageBackdrop() {
     <div className="fixed inset-0 -z-10 pointer-events-none print:hidden" aria-hidden="true">
       {bgImage ? (
         <>
-          <div className="absolute inset-0 bg-cover" style={{ backgroundImage: `url(${bgImage})`, backgroundPosition: 'center 30%' }} />
+          <BgLayers position="center 30%" />
           <div className="absolute inset-0" style={{ background: 'linear-gradient(to bottom, rgba(2,6,23,0.80) 0%, rgba(2,6,23,0.88) 45%, rgba(2,6,23,0.96) 100%)' }} />
         </>
       ) : (
@@ -3763,7 +3785,7 @@ function DashboardBanner({ action }) {
     <div className="relative overflow-hidden rounded-2xl shadow-xl border border-white/10 min-h-44 sm:min-h-52 text-white">
       {bgImage ? (
         <>
-          <div className="absolute inset-0 bg-cover" style={{ backgroundImage: `url(${bgImage})`, backgroundPosition: 'center 35%' }} aria-hidden="true" />
+          <BgLayers position="center 35%" />
           <div className="absolute inset-0 sm:hidden" style={{ background: 'linear-gradient(to bottom, rgba(2,6,23,0.30) 0%, rgba(2,6,23,0.62) 50%, rgba(2,6,23,0.88) 100%)' }} aria-hidden="true" />
           <div className="absolute inset-0 hidden sm:block" style={{ background: `linear-gradient(to ${dir}, rgba(2,6,23,0.92) 0%, rgba(2,6,23,0.82) 45%, rgba(2,6,23,0.25) 100%)` }} aria-hidden="true" />
         </>
@@ -3804,7 +3826,7 @@ function resizeImageFile(file, maxW = 1600, quality = 0.75) {
 }
 
 function BackgroundField() {
-  const { t, bgImage, ownBg, setBgImage } = useTheme();
+  const { t, bgImage, ownBg, setBgImage, bgPick, setBgPick } = useTheme();
   const [err, setErr] = useState(null);
   const inputRef = useRef(null);
   const onFile = async (e) => {
@@ -3819,14 +3841,30 @@ function BackgroundField() {
     } catch (x) { setErr(tr('تعذّرت قراءة الصورة')); }
   };
   return (
-    <Field label={tr('خلفية التطبيق (صورة عمارتك)')} hint={tr('الصورة الافتراضية صورة العمارة. لو اخترت صورة تانية بتتحفظ على الجهاز ده بس، وبتظهر في الرئيسية وخلف كل الصفحات')}>
+    <Field label={tr('خلفية التطبيق (صورة عمارتك)')} hint={tr('اختار صورة من صور العمارة، أو خليها تتبدّل لوحدها. ولو اخترت صورة من جهازك بتتحفظ على الجهاز ده بس')}>
+      <div className="flex flex-wrap gap-2 mb-3" role="radiogroup" aria-label={tr('صور العمارة')}>
+        {BUILTIN_BGS.map((b) => {
+          const on = !ownBg && bgPick === b.id;
+          return (
+            <button key={b.id} type="button" role="radio" aria-checked={on} onClick={() => { setBgImage(null); setBgPick(b.id); }}
+              className={cx('rounded-xl overflow-hidden border-2 text-xs font-bold w-24', on ? 'border-amber-500 ring-2 ring-amber-400' : 'border-slate-300')}>
+              <img src={b.src} alt="" className="w-full h-20 object-cover" />
+              <div className="px-1 py-1 bg-slate-900 text-white truncate">{b.label}</div>
+            </button>
+          );
+        })}
+        <button type="button" role="radio" aria-checked={!ownBg && bgPick === 'auto'} onClick={() => { setBgImage(null); setBgPick('auto'); }}
+          className={cx('rounded-xl border-2 text-xs font-bold w-24 flex flex-col items-center justify-center gap-1 p-2 min-h-24', !ownBg && bgPick === 'auto' ? 'border-amber-500 ring-2 ring-amber-400 bg-amber-50 text-slate-900' : cx('border-slate-300', t.inset))}>
+          <RefreshCw size={20} aria-hidden="true" />{tr('تبديل تلقائي')}
+        </button>
+      </div>
       <div className="flex items-center gap-3 flex-wrap">
-        {bgImage
-          ? <img src={bgImage} alt={tr('صورة الخلفية الحالية')} className="w-24 h-16 object-cover rounded-xl border-2 border-slate-300" />
-          : <div className={cx('w-24 h-16 rounded-xl overflow-hidden flex items-end justify-center', t.inset)} style={{ background: 'linear-gradient(135deg, #0f172a, #1e3a8a)' }}><BuildingArt className="h-14 w-auto" /></div>}
+        {ownBg
+          ? <img src={ownBg} alt={tr('صورة الخلفية الحالية')} className="w-24 h-16 object-cover rounded-xl border-2 border-slate-300" />
+          : null}
         <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={onFile} />
-        <Btn icon={Upload} onClick={() => inputRef.current && inputRef.current.click()}>{ownBg ? tr('تغيير الصورة') : tr('اختيار صورة')}</Btn>
-        {ownBg && <Btn icon={Trash2} onClick={() => setBgImage(null)}>{tr('الرجوع للتصميم الافتراضي')}</Btn>}
+        <Btn icon={Upload} onClick={() => inputRef.current && inputRef.current.click()}>{ownBg ? tr('تغيير الصورة') : tr('صورة من جهازك')}</Btn>
+        {ownBg && <Btn icon={Trash2} onClick={() => setBgImage(null)}>{tr('الرجوع لصور العمارة')}</Btn>}
       </div>
       {err && <p className={cx('text-sm font-bold mt-2', t.dangerText)}>{err}</p>}
     </Field>
@@ -5918,7 +5956,24 @@ export default function App() {
   setLanguage(lang);
   // صورة الخلفية — تفضيل للجهاز
   const [ownBg, setBgState] = useState(() => { try { return window.localStorage.getItem(BG_KEY) || null; } catch (e) { return null; } });
-  const bgImage = ownBg || DEFAULT_BG;
+  const [bgPick, setBgPickState] = useState(() => { try { return window.localStorage.getItem(BG_PICK_KEY) || 'auto'; } catch (e) { return 'auto'; } });
+  const setBgPick = useCallback((v) => { setBgPickState(v); try { window.localStorage.setItem(BG_PICK_KEY, v); } catch (e) { /* تجاهل */ } }, []);
+  const bgList = useMemo(() => {
+    if (ownBg) return [ownBg];
+    if (bgPick === 'auto') return BUILTIN_BGS.map((b) => b.src);
+    const one = BUILTIN_BGS.find((b) => b.id === bgPick);
+    return [one ? one.src : DEFAULT_BG];
+  }, [ownBg, bgPick]);
+  const [bgIndex, setBgIndex] = useState(0);
+  useEffect(() => {
+    setBgIndex(0);
+    if (bgList.length < 2) return undefined;
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) return undefined;
+    const id = setInterval(() => setBgIndex((i) => (i + 1) % bgList.length), BG_ROTATE_MS);
+    return () => clearInterval(id);
+  }, [bgList]);
+  const bgImage = bgList[bgIndex] || DEFAULT_BG;
   const setBgImage = useCallback((v) => {
     try { if (v) window.localStorage.setItem(BG_KEY, v); else window.localStorage.removeItem(BG_KEY); } catch (e) { return false; }
     setBgState(v || null);
@@ -6034,7 +6089,7 @@ export default function App() {
     hc,
     lang,
     setLang,
-    bgImage, ownBg,
+    bgImage, ownBg, bgList, bgIndex, bgPick, setBgPick,
     setBgImage,
     t: hc ? TOKENS.hc : TOKENS.normal,
     sizes: hc ? NUM_SIZES.hc : NUM_SIZES.normal,
@@ -6044,7 +6099,7 @@ export default function App() {
       num: (v, d) => formatNumber(v, numerals, d ?? 3),
       date: (iso, o) => formatDate(iso, numerals, o),
     },
-  }), [hc, numerals, lang, setLang, bgImage, ownBg, setBgImage]);
+  }), [hc, numerals, lang, setLang, bgImage, ownBg, setBgImage, bgList, bgIndex, bgPick, setBgPick]);
   const t = theme.t;
 
   const go = useCallback((id) => { setPage(id); if (typeof window !== 'undefined') window.scrollTo({ top: 0 }); }, []);
