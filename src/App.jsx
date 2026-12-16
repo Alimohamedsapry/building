@@ -67,18 +67,28 @@ const FIREBASE_CONFIG = {
 };
 const SCHEMA_VERSION = 1;
 
-const PROJECT = {
+/* بيانات المشروع الافتراضية — كل مستخدم يعدّلها من الإعدادات ← بيانات المشروع (تُحفظ في settings.project) */
+const DEFAULT_PROJECT = {
   name: 'استكمال عمارة سكنية',
   location: 'مدينة العاشر من رمضان — الحي 28',
   building: 'بدروم + 4 أدوار',
-  floorDims: '15.5 × 8.75 م',
-  plotArea: 310.5, // م² (23 × 13.5 م)
-  plotDims: '23 × 13.5 م',
-  fence: 'السور على 3 جهات',
+  details: 'الدور 15.5 × 8.75 م · الأرض 23 × 13.5 م · السور على 3 جهات',
+  floorArea: 136, // م² للدور الواحد
+  floors: 5, // بدروم + 4 أدوار
+  plotArea: 310.5, // م²
+  phases: [
+    { id: 'P1', name: 'النظافة وتمهيد الموقع', short: 'النظافة' },
+    { id: 'P2', name: 'العزل (مائي / حراري)', short: 'العزل' },
+    { id: 'P3', name: 'البلوك للمبنى والسور + أعمدة السور', short: 'البلوك والسور' },
+    { id: 'P4', name: 'المحارة الخارجية للمبنى والسور', short: 'المحارة' },
+    { id: 'P5', name: 'تشطيب الواجهة', short: 'الواجهة', restriction: 'جنبين فقط' },
+  ],
 };
-const FLOOR_AREA_M2 = 136;
-const FLOORS_COUNT = 5; // بدروم + 4 أدوار
-const TOTAL_FLOOR_AREA_M2 = FLOOR_AREA_M2 * FLOORS_COUNT; // 680 م²
+// القيم النشطة — تُضبط من settings.project عبر applyProject() قبل كل رسم
+let PROJECT = DEFAULT_PROJECT;
+let FLOOR_AREA_M2 = DEFAULT_PROJECT.floorArea;
+let FLOORS_COUNT = DEFAULT_PROJECT.floors;
+let TOTAL_FLOOR_AREA_M2 = FLOOR_AREA_M2 * FLOORS_COUNT; // 680 م²
 
 // القيمة التأسيسية (الأرض + الهيكل الخرساني) — مخزّنة بالقروش
 const DEFAULT_BASELINE = 7000000 * 100;
@@ -92,16 +102,12 @@ const DEFAULT_PHASE_BUDGETS = {
   P5: 300000 * 100,
 };
 
-// مراحل الاستكمال — المعرّفات ثابتة ولا تتغير
-const PHASES = [
-  { id: 'P1', name: 'النظافة وتمهيد الموقع', short: 'النظافة' },
-  { id: 'P2', name: 'العزل (مائي / حراري)', short: 'العزل' },
-  { id: 'P3', name: 'البلوك للمبنى والسور + أعمدة السور', short: 'البلوك والسور' },
-  { id: 'P4', name: 'المحارة الخارجية للمبنى والسور', short: 'المحارة' },
-  { id: 'P5', name: 'تشطيب الواجهة', short: 'الواجهة', restriction: 'جنبين فقط' },
-];
-const PHASE_IDS = PHASES.map((p) => p.id);
-const PHASE_BY_ID = Object.fromEntries(PHASES.map((p) => [p.id, p]));
+// مراحل المشروع — المعرّفات (P1، P2…) ثابتة لكل مرحلة؛ الأسماء قابلة للتعديل
+let PHASES = DEFAULT_PROJECT.phases;
+let PHASE_IDS = PHASES.map((p) => p.id);
+let PHASE_BY_ID = Object.fromEntries(PHASES.map((p) => [p.id, p]));
+// مرحلة غير موجودة (مثلاً من نسخة احتياطية قديمة) لا تكسر العرض
+const getPhase = (id) => PHASE_BY_ID[id] || { id, name: id, short: id };
 const UNASSIGNED = 'unassigned';
 const UNASSIGNED_LABEL = 'غير مُخصَّص';
 
@@ -175,6 +181,38 @@ const PHASE_DICT = {
   P4: { strong: ['محاره', 'لياسه', 'بؤج', 'بوج', 'طرطشه', 'بياض', 'ملو'], phrases: ['محاره خارجيه'], weak: [] },
   P5: { strong: ['حجر', 'كلادينج', 'جرانيت', 'رخام'], phrases: ['دهان خارجي', 'دهانات خارجيه', 'تشطيب الواجهه'], weak: ['واجهه', 'واجهات'] },
 };
+const BUILTIN_PHASE_DICT = JSON.parse(JSON.stringify(PHASE_DICT));
+
+/* يضبط بيانات المشروع النشطة (المساحة، المراحل، كلمات القاموس).
+ * مرحلة لها keywords مكتوبة من المستخدم تستخدمها بدل القاموس المدمج. */
+function applyProject(project) {
+  const p = { ...DEFAULT_PROJECT, ...(project || {}) };
+  if (!Array.isArray(p.phases) || !p.phases.length) p.phases = DEFAULT_PROJECT.phases;
+  PROJECT = p;
+  FLOOR_AREA_M2 = Number(p.floorArea) > 0 ? Number(p.floorArea) : DEFAULT_PROJECT.floorArea;
+  FLOORS_COUNT = Number(p.floors) > 0 ? Number(p.floors) : DEFAULT_PROJECT.floors;
+  TOTAL_FLOOR_AREA_M2 = FLOOR_AREA_M2 * FLOORS_COUNT;
+  PHASES = p.phases;
+  PHASE_IDS = PHASES.map((x) => x.id);
+  PHASE_BY_ID = Object.fromEntries(PHASES.map((x) => [x.id, x]));
+  Object.keys(PHASE_DICT).forEach((k) => { delete PHASE_DICT[k]; });
+  PHASES.forEach((ph) => {
+    if (typeof ph.keywords === 'string') {
+      const words = ph.keywords.split(/[،,\n]+/).map((w) => foldArabic(w).trim()).filter(Boolean);
+      PHASE_DICT[ph.id] = { strong: words.filter((w) => !w.includes(' ')), phrases: words.filter((w) => w.includes(' ')), weak: [] };
+    } else {
+      PHASE_DICT[ph.id] = BUILTIN_PHASE_DICT[ph.id] || { strong: [], phrases: [], weak: [] };
+    }
+  });
+  MATERIAL_PHASE_HINTS_ACTIVE = MATERIAL_PHASE_HINTS.map((h) => ({ ...h, phases: h.phases.filter((x) => PHASE_IDS.includes(x)) }));
+}
+// القاموس الافتراضي كنص قابل للتعديل (يظهر في الإعدادات)
+const builtinKeywordsText = (id) => {
+  const d = BUILTIN_PHASE_DICT[id];
+  return d ? [...d.phrases, ...d.strong, ...d.weak].join('، ') : '';
+};
+
+let MATERIAL_PHASE_HINTS_ACTIVE = null;
 // مواد عامة تُستخدم في أكثر من مرحلة — تُقترح مراحلها دون اختيار صامت
 const MATERIAL_PHASE_HINTS = [
   { words: ['اسمنت', 'اسمنتي', 'سمنت'], phases: ['P3', 'P4'] },
@@ -577,7 +615,7 @@ function detectPhase(keys, foldedText) {
     return { phase: null, suggestions: ranked.filter(([, s]) => s === top).map(([p]) => p) };
   }
   const hints = new Set();
-  keys.forEach((k) => MATERIAL_PHASE_HINTS.forEach((h) => { if (inList(k, h.words)) h.phases.forEach((p) => hints.add(p)); }));
+  keys.forEach((k) => (MATERIAL_PHASE_HINTS_ACTIVE || MATERIAL_PHASE_HINTS).forEach((h) => { if (inList(k, h.words)) h.phases.forEach((p) => hints.add(p)); }));
   return { phase: null, suggestions: PHASE_IDS.filter((p) => hints.has(p)) };
 }
 
@@ -996,6 +1034,12 @@ const PARSER_TESTS = [
 ];
 
 function runParserTests() {
+  // الاختبارات تعمل دائماً على المشروع الافتراضي ثم تُعيد مشروع المستخدم
+  const saved = PROJECT;
+  applyProject(DEFAULT_PROJECT);
+  try { return runParserTestsInner(); } finally { applyProject(saved); }
+}
+function runParserTestsInner() {
   return PARSER_TESTS.map((tc) => {
     const fx = buildTestFixture(tc.fixture);
     let d;
@@ -1040,6 +1084,7 @@ function defaultSettings() {
     phaseBudgets: { ...DEFAULT_PHASE_BUDGETS }, // بالقروش
     numerals: 'latin',
     highContrast: false,
+    project: JSON.parse(JSON.stringify(DEFAULT_PROJECT)),
   };
 }
 function createEmptyData() {
@@ -1058,6 +1103,7 @@ function migrate(input) {
   const def = defaultSettings();
   d.settings = { ...def, ...(d.settings || {}) };
   d.settings.phaseBudgets = { ...def.phaseBudgets, ...((d.settings && d.settings.phaseBudgets) || {}) };
+  d.settings.project = { ...def.project, ...((d.settings && d.settings.project) || {}) };
   if (!Number.isInteger(d.settings.baseline)) d.settings.baseline = Math.round(Number(d.settings.baseline) || DEFAULT_BASELINE);
   d.entries = d.entries.map((e) => ({
     notes: '', partyId: null, linkedEntryId: null, phase: null, isDemo: false, ...e,
@@ -1086,7 +1132,7 @@ function validateData(d) {
     ids.add(e.id);
     if (!['expense', 'return', 'discount'].includes(e.type)) errors.push(`القيد ${n}: نوع غير معروف`);
     if (!['materials', 'labor', 'misc'].includes(e.category)) errors.push(`القيد ${n}: فئة غير معروفة`);
-    if (e.phase !== null && e.phase !== undefined && !PHASE_IDS.includes(e.phase)) errors.push(`القيد ${n}: مرحلة غير معروفة`);
+    if (e.phase !== null && e.phase !== undefined && !/^P\d+$/.test(e.phase)) errors.push(`القيد ${n}: مرحلة غير معروفة`);
     if (!Number.isInteger(e.total) || e.total < 0) errors.push(`القيد ${n}: الإجمالي يجب أن يكون عدداً صحيحاً بالقروش`);
     if (!e.date || !/^\d{4}-\d{2}-\d{2}$/.test(e.date)) errors.push(`القيد ${n}: تاريخ غير صالح`);
   });
@@ -1294,9 +1340,9 @@ function selectByPhase(entries, settings) {
     const pct = budget > 0 ? (net / budget) * 100 : null;
     return {
       id: pid,
-      name: pid === UNASSIGNED ? UNASSIGNED_LABEL : PHASE_BY_ID[pid].name,
-      short: pid === UNASSIGNED ? UNASSIGNED_LABEL : PHASE_BY_ID[pid].short,
-      restriction: pid === UNASSIGNED ? null : PHASE_BY_ID[pid].restriction || null,
+      name: pid === UNASSIGNED ? UNASSIGNED_LABEL : getPhase(pid).name,
+      short: pid === UNASSIGNED ? UNASSIGNED_LABEL : getPhase(pid).short,
+      restriction: pid === UNASSIGNED ? null : getPhase(pid).restriction || null,
       gross, reductions, net, budget, pct,
       over: budget > 0 && net > budget ? net - budget : 0,
       status: pct === null ? 'none' : pct > 100 ? 'over' : pct >= 80 ? 'warn' : 'ok',
@@ -1356,7 +1402,7 @@ function selectLabor(entries, parties) {
   const partyById = new Map(parties.map((p) => [p.id, p]));
   const byPhase = [...PHASE_IDS, UNASSIGNED].map((pid) => {
     const list = labor.filter((e) => (pid === UNASSIGNED ? !e.phase : e.phase === pid));
-    return { id: pid, name: pid === UNASSIGNED ? UNASSIGNED_LABEL : PHASE_BY_ID[pid].name, net: sumKurush(list, signedTotal), count: list.length, entries: list };
+    return { id: pid, name: pid === UNASSIGNED ? UNASSIGNED_LABEL : getPhase(pid).name, net: sumKurush(list, signedTotal), count: list.length, entries: list };
   }).filter((r) => r.count > 0);
   const partyMap = new Map();
   labor.forEach((e) => {
@@ -1626,7 +1672,7 @@ function Badge({ children, accent, className = '' }) {
 
 function PhaseBadge({ phase, withName }) {
   if (!phase) return <Badge>{UNASSIGNED_LABEL}</Badge>;
-  const p = PHASE_BY_ID[phase];
+  const p = getPhase(phase);
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
       <Badge>{phase}{withName ? ` · ${p.short}` : ''}</Badge>
@@ -1822,10 +1868,10 @@ function PhaseButtons({ value, onChange, flagged, suggestions = [] }) {
 }
 function PhaseHint({ value, suggestions }) {
   const { t } = useTheme();
-  const p = value ? PHASE_BY_ID[value] : null;
+  const p = value ? getPhase(value) : null;
   return (
     <div className={cx('text-xs mt-1 font-semibold', t.cardMuted)}>
-      {p ? <>{p.name}{p.restriction && <> — <span className="font-black">{p.restriction}</span></>}</> : (suggestions.length ? `اقتراح: ${suggestions.map((s) => `${s} ${PHASE_BY_ID[s].short}`).join(' أو ')}` : 'القيد سيظهر في بند "غير مُخصَّص"')}
+      {p ? <>{p.name}{p.restriction && <> — <span className="font-black">{p.restriction}</span></>}</> : (suggestions.length ? `اقتراح: ${suggestions.map((s) => `${s} ${getPhase(s).short}`).join(' أو ')}` : 'القيد سيظهر في بند "غير مُخصَّص"')}
     </div>
   );
 }
@@ -2440,7 +2486,8 @@ function DashboardPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="لوحة التحكم" subtitle={`${PROJECT.location} · ${PROJECT.building}`} icon={Building2} />
+      <PageHeader title="لوحة التحكم" subtitle={`${PROJECT.name} · ${PROJECT.location} · ${PROJECT.building}`} icon={Building2}
+        action={<Btn size="sm" icon={Pencil} onClick={() => go('settings')}>بيانات المشروع</Btn>} />
       <StatCard hero icon={Wallet} label="صافي تكلفة الاستكمال" k={totals.net} hint="إجمالي المصروفات ناقص المرتجعات والخصومات" />
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard icon={FileText} label="إجمالي مصروفات الاستكمال" k={totals.gross} />
@@ -2953,7 +3000,7 @@ function buildCSV(data) {
       e.date, TYPE_LABEL[e.type], e.item, e.quantity ?? '', e.unit || '',
       e.unitPrice !== null && e.unitPrice !== undefined ? fromKurush(e.unitPrice).toFixed(2) : '',
       fromKurush(e.total).toFixed(2), fromKurush(signedTotal(e)).toFixed(2),
-      CATEGORY_LABEL[e.category], e.phase ? `${e.phase} ${PHASE_BY_ID[e.phase].short}` : UNASSIGNED_LABEL,
+      CATEGORY_LABEL[e.category], e.phase ? `${e.phase} ${getPhase(e.phase).short}` : UNASSIGNED_LABEL,
       partyName(e.partyId), l ? `${l.date} ${l.item}` : '', e.notes || '', e.rawText || '', e.isDemo ? 'نعم' : '',
     ];
   });
@@ -3065,6 +3112,7 @@ function SettingsPage() {
     <div className="space-y-4">
       <PageHeader title="الإعدادات" icon={SettingsIcon} />
       <AccountCard />
+      <ProjectCard />
       <Card className="space-y-3">
         <h3 className="font-extrabold">القيمة التأسيسية</h3>
         <p className={cx('text-sm', t.cardMuted)}>قيمة الأرض والهيكل الخرساني فقط — منفصلة محاسبياً عن مصروفات الاستكمال.</p>
@@ -3118,7 +3166,7 @@ function SettingsPage() {
           <Btn variant="danger" icon={Trash2} onClick={() => { setClearStep(1); setClearText(''); }}>مسح الكل</Btn>
         </div>
       </Card>
-      <p className={cx('text-xs text-center', t.pageMuted)}>{PROJECT.name} · {PROJECT.location} · أرض {fmt.num(PROJECT.plotArea)} م² ({PROJECT.plotDims}) · الدور {fmt.num(FLOOR_AREA_M2)} م² ({PROJECT.floorDims}) · {PROJECT.fence}</p>
+      <p className={cx('text-xs text-center', t.pageMuted)}>{PROJECT.name} · {PROJECT.location} · أرض {fmt.num(PROJECT.plotArea)} م² · الدور {fmt.num(FLOOR_AREA_M2)} م² × {fmt.num(FLOORS_COUNT)}{PROJECT.details ? ` · ${PROJECT.details}` : ''}</p>
 
       <ConfirmDialog open={confirmBaseline} title="تعديل القيمة التأسيسية" confirmLabel="تأكيد التعديل"
         message={`سيتم تغيير القيمة التأسيسية من ${fmt.money(data.settings.baseline)} إلى ${fmt.money(baselineK)}. هذا يغيّر القيمة التراكمية للعمارة ولا يمسّ مصروفات الاستكمال.`}
@@ -3134,6 +3182,103 @@ function SettingsPage() {
         <Field label='اكتب "مسح الكل" للتأكيد'><TextInput value={clearText} onChange={(e) => setClearText(e.target.value)} /></Field>
       </ConfirmDialog>
     </div>
+  );
+}
+
+// --- بيانات المشروع: الاسم، العنوان، المساحات، المراحل وكلماتها ---
+function ProjectCard() {
+  const { data, updateSettings } = useApp();
+  const { t, fmt } = useTheme();
+  const saved = { ...DEFAULT_PROJECT, ...(data.settings.project || {}) };
+  const [p, setP] = useState(() => JSON.parse(JSON.stringify(saved)));
+  const [open, setOpen] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const used = useMemo(() => new Set(data.entries.map((e) => e.phase).filter(Boolean)), [data.entries]);
+  const set = (patch) => setP((x) => ({ ...x, ...patch }));
+  const setPhase = (i, patch) => setP((x) => ({ ...x, phases: x.phases.map((ph, j) => (j === i ? { ...ph, ...patch } : ph)) }));
+  const addPhase = () => setP((x) => {
+    const n = x.phases.reduce((m, ph) => Math.max(m, parseInt(ph.id.slice(1), 10) || 0), 0) + 1;
+    return { ...x, phases: [...x.phases, { id: `P${n}`, name: '', short: '', keywords: '' }] };
+  });
+  const removePhase = (i) => setP((x) => ({ ...x, phases: x.phases.filter((_, j) => j !== i) }));
+  const save = () => {
+    const errs = [];
+    if (!String(p.name || '').trim()) errs.push('اكتب اسم المشروع');
+    if (!(Number(p.floorArea) > 0)) errs.push('مساحة الدور يجب أن تكون أكبر من صفر');
+    if (!(Number(p.floors) > 0)) errs.push('عدد الأدوار يجب أن يكون أكبر من صفر');
+    if (!p.phases.length) errs.push('أضف مرحلة واحدة على الأقل');
+    if (p.phases.some((ph) => !String(ph.name || '').trim())) errs.push('اكتب اسم كل مرحلة');
+    if (errs.length) { setMsg({ err: true, text: errs.join(' · ') }); return; }
+    const clean = {
+      ...p, name: p.name.trim(), floorArea: Number(p.floorArea), floors: Number(p.floors), plotArea: Number(p.plotArea) || 0,
+      phases: p.phases.map((ph) => {
+        const out = { id: ph.id, name: ph.name.trim(), short: (ph.short || '').trim() || ph.name.trim().split(' ').slice(0, 2).join(' ') };
+        if ((ph.restriction || '').trim()) out.restriction = ph.restriction.trim();
+        if (typeof ph.keywords === 'string') out.keywords = ph.keywords;
+        return out;
+      }),
+    };
+    const budgets = { ...data.settings.phaseBudgets };
+    clean.phases.forEach((ph) => { if (budgets[ph.id] === undefined) budgets[ph.id] = 0; });
+    updateSettings({ project: clean, phaseBudgets: budgets });
+    setMsg({ err: false, text: 'تم حفظ بيانات المشروع' });
+  };
+  const numField = (label, key, suffix) => (
+    <Field label={label}><NumberInput value={p[key] === '' ? null : p[key]} onChange={(v) => set({ [key]: v ?? '' })} placeholder={suffix} /></Field>
+  );
+  return (
+    <Card className="space-y-3">
+      <button type="button" className="w-full flex items-center justify-between gap-2 min-h-11 text-right" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        <span className="min-w-0">
+          <span className="font-extrabold flex items-center gap-2"><Building2 size={18} aria-hidden="true" />بيانات المشروع</span>
+          <span className={cx('block text-sm', t.cardMuted)}>{saved.name} · {saved.location} · {fmt.num(saved.floors)} × {fmt.num(saved.floorArea)} م² · {fmt.num(saved.phases.length)} مراحل</span>
+        </span>
+        {open ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+      </button>
+      {open && (
+        <div className="space-y-4">
+          <p className={cx('text-sm', t.cardMuted)}>كل حساب له بيانات مشروعه. المساحة وعدد الأدوار يدخلان في حساب تكلفة المتر، والمراحل وكلماتها يستخدمها المحلّل الذكي لتحديد مرحلة كل قيد.</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label="اسم المشروع"><TextInput value={p.name} onChange={(e) => set({ name: e.target.value })} /></Field>
+            <Field label="العنوان"><TextInput value={p.location} onChange={(e) => set({ location: e.target.value })} /></Field>
+            <Field label="وصف المبنى"><TextInput value={p.building} onChange={(e) => set({ building: e.target.value })} placeholder="مثال: أرضي + 3 أدوار" /></Field>
+            <Field label="تفاصيل أخرى (اختياري)"><TextInput value={p.details || ''} onChange={(e) => set({ details: e.target.value })} /></Field>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {numField('مساحة الدور (م²)', 'floorArea', '136')}
+            {numField('عدد الأدوار', 'floors', '5')}
+            {numField('مساحة الأرض (م²)', 'plotArea', '310')}
+          </div>
+          <div className={cx('text-sm font-bold p-2', t.inset)}>إجمالي المسطح: {fmt.num((Number(p.floorArea) || 0) * (Number(p.floors) || 0))} م²</div>
+          <div className="space-y-3">
+            <div className="font-extrabold">المراحل</div>
+            {p.phases.map((ph, i) => (
+              <div key={ph.id} className={cx('p-3 space-y-2', t.inset)}>
+                <div className="flex items-center justify-between gap-2">
+                  <Badge>{ph.id}</Badge>
+                  <Btn size="sm" icon={Trash2} disabled={used.has(ph.id) || p.phases.length <= 1} title={used.has(ph.id) ? 'عليها قيود' : ''} onClick={() => removePhase(i)}>{used.has(ph.id) ? 'عليها قيود' : 'حذف'}</Btn>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <Field label="اسم المرحلة"><TextInput value={ph.name} onChange={(e) => setPhase(i, { name: e.target.value })} /></Field>
+                  <Field label="اسم مختصر"><TextInput value={ph.short || ''} onChange={(e) => setPhase(i, { short: e.target.value })} /></Field>
+                  <Field label="ملاحظة ظاهرة (اختياري)"><TextInput value={ph.restriction || ''} onChange={(e) => setPhase(i, { restriction: e.target.value })} placeholder="مثال: جنبين فقط" /></Field>
+                </div>
+                <Field label="كلمات تدل على المرحلة (مفصولة بفاصلة)" hint={typeof ph.keywords === 'string' ? '' : 'القاموس الافتراضي مُفعَّل — عدّله لتخصيصه'}>
+                  <textarea rows={2} className={cx(t.input, 'w-full p-2 text-sm')} value={typeof ph.keywords === 'string' ? ph.keywords : builtinKeywordsText(ph.id)}
+                    onChange={(e) => setPhase(i, { keywords: e.target.value })} placeholder="مثال: سباكة، مواسير، خلاطات" />
+                </Field>
+              </div>
+            ))}
+            <Btn icon={Plus} onClick={addPhase}>إضافة مرحلة</Btn>
+          </div>
+          {msg && <p className={cx('text-sm font-bold', msg.err ? t.dangerText : t.okText)} role="status">{msg.text}</p>}
+          <div className="flex gap-2">
+            <Btn variant="primary" icon={Check} className="flex-1" onClick={save}>حفظ بيانات المشروع</Btn>
+            <Btn onClick={() => { setP(JSON.parse(JSON.stringify(saved))); setMsg(null); }}>إلغاء التعديل</Btn>
+          </div>
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -3393,6 +3538,7 @@ export default function App() {
   };
   const chooseLocalOnly = (v) => { setLocalOnly(v); try { window.localStorage.setItem(`${STORAGE_KEY}-local-only`, v ? '1' : '0'); } catch (e) { /* تجاهل */ } };
 
+  applyProject(data.settings.project); // المساحة والمراحل والقاموس من بيانات المشروع
   const hc = !!data.settings.highContrast;
   const numerals = data.settings.numerals;
   const theme = useMemo(() => ({
@@ -3454,7 +3600,7 @@ export default function App() {
   };
   const deleteEntries = (ids, message) => mutate((d) => ({ ...d, entries: d.entries.filter((e) => !ids.includes(e.id)) }), message);
   const unlinkAndDelete = (id) => mutate((d) => ({ ...d, entries: d.entries.filter((e) => e.id !== id).map((e) => (e.linkedEntryId === id ? { ...e, linkedEntryId: null, notes: [e.notes, 'فُكّ ربطه بعد حذف القيد الأصلي'].filter(Boolean).join(' — ') } : e)) }), 'تم الحذف وفك الربط');
-  const updateSettings = (patch) => mutate((d) => ({ ...d, settings: { ...d.settings, ...patch } }), patch.baseline !== undefined ? 'تم تعديل القيمة التأسيسية' : patch.phaseBudgets ? 'تم حفظ الميزانية' : null);
+  const updateSettings = (patch) => mutate((d) => ({ ...d, settings: { ...d.settings, ...patch } }), patch.baseline !== undefined ? 'تم تعديل القيمة التأسيسية' : patch.project ? 'تم حفظ بيانات المشروع' : patch.phaseBudgets ? 'تم حفظ الميزانية' : null);
   const clearDemo = () => mutate((d) => {
     const demoIds = new Set(d.entries.filter((e) => e.isDemo).map((e) => e.id));
     return {
