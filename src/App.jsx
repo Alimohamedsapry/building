@@ -45,7 +45,7 @@ import {
   getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut,
 } from 'firebase/auth';
 import {
-  initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, writeBatch, getDoc, setDoc, deleteDoc,
+  initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, writeBatch, getDoc, getDocs, setDoc, deleteDoc,
 } from 'firebase/firestore';
 
 // =============================================================================
@@ -120,6 +120,14 @@ const EN = {
   "اختر: استرداد نقدي أو رصيد عند المورد": "Choose: cash refund or credit with supplier",
   "المستحقات": "Payables",
   "التكلفة المتوقعة": "Projected cost",
+  "جاري تجهيز النسخة الاحتياطية…": "Preparing backup…",
+  "جاري استعادة الصور…": "Restoring photos…",
+  "تمت استعادة الصور": "Photos restored",
+  "تعذّرت استعادة بعض الصور": "Some photos could not be restored",
+  "تشمل القيود والأطراف والدفعات والإعدادات وصور الموقع. احفظها على Google Drive أو واتساب بشكل دوري، أو ابعتها لحد يفتحها على حسابه من «استعادة من ملف»": "Includes entries, parties, payments, settings and site photos. Save it to Google Drive or WhatsApp regularly, or send it to someone to open on their account with “Restore from file”",
+  "ضمّن صور الموقع (الملف هيبقى أكبر)": "Include site photos (bigger file)",
+  "وهيتضاف": "and",
+  "صورة للموقع.": "site photos will be added.",
   "المدفوع فعلياً": "Actually paid",
   "مجموع الدفعات ناقص الاستردادات": "Payments minus refunds",
   "المستحقات علينا": "Payables (we owe)",
@@ -4445,10 +4453,32 @@ function buildCSV(data) {
 }
 
 function ExportPage() {
-  const { data, restoreData, notify, startPrint, markBackup } = useApp();
+  const { data, restoreData, notify, startPrint, markBackup, cloudUid } = useApp();
   const { t, fmt } = useTheme();
   const fileRef = useRef(null);
   const [pending, setPending] = useState(null);
+  const [pendingPhotos, setPendingPhotos] = useState([]);
+  const [withPhotos, setWithPhotos] = useState(true);
+  const [busy, setBusy] = useState(null);
+  const saveBackup = async () => {
+    setBusy(tr('جاري تجهيز النسخة الاحتياطية…'));
+    try {
+      const n = await downloadFullBackup(data, cloudUid, withPhotos);
+      markBackup(); notify(withPhotos ? `${tr('تم حفظ النسخة الاحتياطية')} (${fmt.num(n)} ${tr('صورة')})` : tr('تم حفظ النسخة الاحتياطية'));
+    } finally { setBusy(null); }
+  };
+  const doRestore = async () => {
+    const photos = pendingPhotos;
+    restoreData(pending); setPending(null); setPendingPhotos([]);
+    if (!photos.length) return;
+    setBusy(`${tr('جاري استعادة الصور…')} 0/${fmt.num(photos.length)}`);
+    try {
+      const n = await restorePhotos(photoStoreFor(cloudUid), photos, (k) => setBusy(`${tr('جاري استعادة الصور…')} ${fmt.num(k)}/${fmt.num(photos.length)}`));
+      notify(`${tr('تمت استعادة الصور')}: ${fmt.num(n)}`);
+    } catch (e) {
+      notify(tr('تعذّرت استعادة بعض الصور'));
+    } finally { setBusy(null); }
+  };
   const [error, setError] = useState(null);
   const stamp = todayISO();
   const onFile = (ev) => {
@@ -4461,7 +4491,9 @@ function ExportPage() {
         const parsed = JSON.parse(String(reader.result).replace(/^﻿/, ''));
         const v = validateData(parsed);
         if (!v.ok) { setError(v.errors); return; }
-        setError(null); setPending(migrate(parsed));
+        const photos = Array.isArray(parsed.photos) ? parsed.photos : [];
+        delete parsed.photos; // الصور مكانها مخزن الصور، مش بيانات الحسابات
+        setError(null); setPendingPhotos(photos); setPending(migrate(parsed));
       } catch (e) {
         setError([tr("الملف ليس JSON صالحاً")]);
       }
@@ -4479,12 +4511,17 @@ function ExportPage() {
       </Card>
       <Card className="space-y-3">
         <h3 className="font-extrabold flex items-center gap-2"><Database size={18} aria-hidden="true" />{tr("نسخة احتياطية كاملة (JSON")})</h3>
-        <p className={cx('text-sm', t.cardMuted)}>{tr("تشمل القيود والأطراف والدفعات والإعدادات. احفظها على Google Drive أو واتساب بشكل دوري")}.</p>
+        <p className={cx('text-sm', t.cardMuted)}>{tr("تشمل القيود والأطراف والدفعات والإعدادات وصور الموقع. احفظها على Google Drive أو واتساب بشكل دوري، أو ابعتها لحد يفتحها على حسابه من «استعادة من ملف»")}.</p>
+        <label className="flex items-center gap-2 text-sm font-bold min-h-11 cursor-pointer">
+          <input type="checkbox" className="w-5 h-5" checked={withPhotos} onChange={(e) => setWithPhotos(e.target.checked)} />
+          {tr("ضمّن صور الموقع (الملف هيبقى أكبر)")}
+        </label>
         <div className="flex flex-wrap gap-2">
-          <Btn variant="dark" icon={Download} onClick={() => { downloadFile(backupFileName(), backupJSON(data), 'application/json'); markBackup(); notify(tr("تم حفظ النسخة الاحتياطية")); }}>{tr("حفظ نسخة احتياطية")}</Btn>
-          <Btn icon={Upload} onClick={() => fileRef.current && fileRef.current.click()}>{tr("استعادة من ملف")}</Btn>
+          <Btn variant="dark" icon={Download} disabled={!!busy} onClick={saveBackup}>{tr("حفظ نسخة احتياطية")}</Btn>
+          <Btn icon={Upload} disabled={!!busy} onClick={() => fileRef.current && fileRef.current.click()}>{tr("استعادة من ملف")}</Btn>
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={onFile} />
         </div>
+        {busy && <div className={cx('rounded-xl p-3 text-sm font-bold flex items-center gap-2', t.inset)} role="status" aria-live="polite"><RefreshCw size={16} className="animate-spin" aria-hidden="true" />{busy}</div>}
         {error && <ul className={cx('rounded-xl p-3 text-sm font-bold', t.dangerBox)} role="alert"><li>{tr("لم تتم الاستعادة — الملف غير صالح")}:</li>{error.map((e) => <li key={e}>• {tr(e)}</li>)}</ul>}
       </Card>
       <Card className="space-y-3">
@@ -4494,8 +4531,8 @@ function ExportPage() {
       </Card>
       <ConfirmDialog
         open={!!pending} title={tr("استعادة النسخة الاحتياطية")} danger confirmLabel={tr("استبدال البيانات")}
-        message={pending ? `${tr("سيتم استبدال كل البيانات الحالية")} (${fmt.num(data.entries.length)} ${tr("قيد) بالنسخة المختارة")} (${fmt.num(pending.entries.length)} ${tr("قيد")}${tr("، ")}${fmt.num(pending.parties.length)} ${tr("طرف). يُنصح بحفظ نسخة من البيانات الحالية أولاً")}.` : ''}
-        onCancel={() => setPending(null)} onConfirm={() => { restoreData(pending); setPending(null); }}
+        message={pending ? `${tr("سيتم استبدال كل البيانات الحالية")} (${fmt.num(data.entries.length)} ${tr("قيد) بالنسخة المختارة")} (${fmt.num(pending.entries.length)} ${tr("قيد")}${tr("، ")}${fmt.num(pending.parties.length)} ${tr("طرف). يُنصح بحفظ نسخة من البيانات الحالية أولاً")}.${pendingPhotos.length ? ` ${tr("وهيتضاف")} ${fmt.num(pendingPhotos.length)} ${tr("صورة للموقع.")}` : ''}` : ''}
+        onCancel={() => { setPending(null); setPendingPhotos([]); }} onConfirm={doRestore}
       />
     </div>
   );
@@ -4899,6 +4936,7 @@ const localPhotoStore = {
   },
   async remove(id) { await idbRun('meta', 'readwrite', (s) => s.delete(id)); await idbRun('full', 'readwrite', (s) => s.delete(id)); localPhotoListeners.forEach((f) => f()); },
   async getFull(id) { const r = await idbRun('full', 'readonly', (s) => s.get(id)); return r ? r.data : null; },
+  async list() { return (await idbRun('meta', 'readonly', (s) => s.getAll())) || []; },
 };
 const cloudPhotoStore = (uid) => {
   const fb = getFirebase();
@@ -4914,11 +4952,13 @@ const cloudPhotoStore = (uid) => {
     update: (id, patch) => setDoc(doc(fb.db, `users/${uid}/photos/${id}`), patch, { merge: true }),
     async remove(id) { await deleteDoc(doc(fb.db, `users/${uid}/photos/${id}`)); await deleteDoc(doc(fb.db, `users/${uid}/photoFull/${id}`)); },
     async getFull(id) { const s = await getDoc(doc(fb.db, `users/${uid}/photoFull/${id}`)); return s.exists() ? s.data().data : null; },
+    async list() { const snap = await getDocs(collection(fb.db, `users/${uid}/photos`)); return snap.docs.map((d) => d.data()); },
   };
 };
+const photoStoreFor = (cloudUid) => (cloudUid ? cloudPhotoStore(cloudUid) : localPhotoStore);
 function usePhotoStore() {
   const { cloudUid } = useApp();
-  return useMemo(() => (cloudUid ? cloudPhotoStore(cloudUid) : localPhotoStore), [cloudUid]);
+  return useMemo(() => photoStoreFor(cloudUid), [cloudUid]);
 }
 function usePhotos() {
   const store = usePhotoStore();
@@ -5692,7 +5732,34 @@ function usePWA() {
   };
 }
 const backupFileName = () => `${tr('نسخة-احتياطية-العمارة')}-${todayISO()}.json`;
-const backupJSON = (data) => JSON.stringify({ ...data, exportedAt: new Date().toISOString() }, null, 2);
+const backupJSON = (data, photos) => JSON.stringify({ ...data, ...(photos ? { photos } : {}), exportedAt: new Date().toISOString() }, null, 2);
+// الصور مش جوه data — بنجيبها من مخزن الصور (السحابة أو الجهاز) ونحط الصورة الكاملة جنب بياناتها
+async function collectPhotos(store) {
+  const metas = await store.list();
+  const out = [];
+  for (const m of metas) {
+    if (!m || !m.id) continue;
+    let full = null;
+    try { full = await store.getFull(m.id); } catch (e) { full = null; }
+    out.push({ ...m, full: full || m.thumb || null });
+  }
+  return out;
+}
+async function restorePhotos(store, photos, onProgress) {
+  let done = 0;
+  for (const p of photos) {
+    if (!p || !p.id || typeof p.full !== 'string') continue;
+    const { full, ...meta } = p;
+    await store.add(meta, full);
+    done += 1; if (onProgress) onProgress(done);
+  }
+  return done;
+}
+async function downloadFullBackup(data, cloudUid, withPhotos = true) {
+  const photos = withPhotos ? await collectPhotos(photoStoreFor(cloudUid)).catch(() => []) : null;
+  downloadFile(backupFileName(), backupJSON(data, photos), 'application/json');
+  return photos ? photos.length : 0;
+}
 
 function ConnectionPill() {
   const { online } = useApp();
@@ -5709,7 +5776,7 @@ function InstallButton({ className = '', wide }) {
 
 // أشرطة صغيرة فوق المحتوى: تحديث متاح، تعليمات iPhone، تذكير النسخة الاحتياطية
 function PwaBanners() {
-  const { pwa, data, markBackup } = useApp();
+  const { pwa, data, markBackup, cloudUid, notify } = useApp();
   const bar = 'mx-3 mt-3 lg:mx-6 rounded-xl px-3 py-2 text-sm font-bold flex flex-wrap items-center gap-2';
   return (
     <>
@@ -5730,7 +5797,7 @@ function PwaBanners() {
         <div className={cx(bar, 'bg-amber-500 text-slate-900')} role="note">
           <Database size={16} aria-hidden="true" />
           <span className="flex-1 min-w-0">{tr('عدّى أسبوع من آخر نسخة احتياطية — خد نسخة JSON واحفظها على Drive أو واتساب')}</span>
-          <button type="button" className="min-h-11 px-3 rounded-xl bg-slate-900 text-white font-extrabold" onClick={() => { downloadFile(backupFileName(), backupJSON(data), 'application/json'); markBackup(); }}>{tr('حفظ نسخة')}</button>
+          <button type="button" className="min-h-11 px-3 rounded-xl bg-slate-900 text-white font-extrabold" onClick={async () => { notify(tr('جاري تجهيز النسخة الاحتياطية…')); await downloadFullBackup(data, cloudUid); markBackup(); }}>{tr('حفظ نسخة')}</button>
           <button type="button" className="min-h-11 px-2 underline" onClick={pwa.snoozeBackup}>{tr('بعدين')}</button>
         </div>
       )}

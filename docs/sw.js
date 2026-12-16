@@ -3,8 +3,8 @@
  * الخطوط: network-first مع الرجوع للكاش.
  * Firebase/Firestore: مش بنلمسها (عندها تخزين أوفلاين خاص بيها).
  * رقم الإصدار وقائمة الملفات بيتحطوا تلقائياً بعد البناء (scripts/finalize-sw.mjs). */
-const VERSION = "8cd0d78d6483";
-const PRECACHE = ["./","./assets/index-CYMvQDDc.js","./assets/index-uNZNEi85.css","./icons/apple-touch-icon.png","./icons/icon-192.png","./icons/icon-512.png","./icons/icon.svg","./index.html","./manifest.webmanifest"];
+const VERSION = "e974c1df856d";
+const PRECACHE = ["./","./assets/index-DWfY_mL0.js","./assets/index-uNZNEi85.css","./icons/apple-touch-icon.png","./icons/icon-192.png","./icons/icon-512.png","./icons/icon.svg","./index.html","./manifest.webmanifest"];
 const APP_CACHE = `bl-app-${VERSION}`;
 const FONT_CACHE = 'bl-fonts-v1';
 
