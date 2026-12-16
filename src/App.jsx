@@ -34,7 +34,7 @@ import {
   Undo2, Check, X, AlertTriangle, Search, Filter, RotateCcw, Sun, Moon, Info,
   ChevronLeft, ChevronDown, ChevronUp, FlaskConical, Link2, Unlink, Calendar,
   User, Users, Building2, Wallet, TrendingDown, Calculator, Keyboard, FileText,
-  Database, CheckCircle2, XCircle, Plus, Scissors, Globe,
+  Database, CheckCircle2, XCircle, Plus, Scissors, Globe, Camera, Image as ImageIcon, ListChecks, Sparkles,
 } from 'lucide-react';
 import {
   ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip,
@@ -45,7 +45,7 @@ import {
   getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut,
 } from 'firebase/auth';
 import {
-  initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, writeBatch,
+  initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, writeBatch, getDoc, setDoc, deleteDoc,
 } from 'firebase/firestore';
 
 // =============================================================================
@@ -91,6 +91,100 @@ function setLanguage(lang) {
 }
 
 const EN = {
+  "تقدم الأعمال": "Work progress",
+  "صور الموقع": "Site photos",
+  "فتح": "Open",
+  "ابدأ": "Start",
+  "أضف مهام كل مرحلة وتابع نسبة الإنجاز من هنا.": "Add tasks for each phase and track completion here.",
+  "مهمة خلصت": "tasks done",
+  "آخر صور الموقع": "Latest site photos",
+  "كل الصور": "All photos",
+  "تصوير": "Take photo",
+  "صورة من الموقع": "Site photo",
+  "صوّر الشغل من الموقع وتابع التقدم بالصور.": "Photograph the work on site and track progress with photos.",
+  "تعذّر حفظ الصورة — تأكد من الإنترنت أو مساحة الجهاز": "Couldn't save the photo — check your internet or device storage",
+  "صوّر الشغل في الموقع، وكل صورة تتحفظ بتاريخها ومرحلتها": "Photograph the work on site; each photo is saved with its date and phase",
+  "من المعرض": "From gallery",
+  "جاري تجهيز الصور…": "Preparing photos…",
+  "الترتيب": "Sort",
+  "الأحدث الأول": "Newest first",
+  "الأقدم الأول": "Oldest first",
+  "الوصف…": "Description…",
+  "صورة": "photos",
+  "جاري التحميل…": "Loading…",
+  "لا توجد صور بعد": "No photos yet",
+  "اضغط «تصوير» وصوّر الشغل في الموقع، والصور هتتجمّع هنا بالتاريخ والمرحلة.": "Tap “Take photo” to capture the work on site; photos are grouped here by date and phase.",
+  "حفظ الصور": "Save photos",
+  "جاري الحفظ…": "Saving…",
+  "الوصف (اختياري)": "Description (optional)",
+  "مثال: عزل السطح بعد الطبقة التانية": "e.g. roof insulation after the second layer",
+  "عرض الصورة": "Photo viewer",
+  "تنزيل": "Download",
+  "جاري تحميل الصورة الكاملة…": "Loading full photo…",
+  "السابقة": "Previous",
+  "التالية": "Next",
+  "تعديل الصورة": "Edit photo",
+  "حذف الصورة": "Delete photo",
+  "الصورة هتتمسح من كل الأجهزة ومفيش تراجع.": "The photo will be deleted from all devices and can't be undone.",
+  "لسه": "To do",
+  "شغّال": "In progress",
+  "خلص": "Done",
+  "تم حفظ المهمة": "Task saved",
+  "تمت إضافة المهمة": "Task added",
+  "تمت إضافة المهام المقترحة": "Suggested tasks added",
+  "الحالة": "Status",
+  "اضغط للتغيير": "tap to change",
+  "متأخر": "Late",
+  "خلص في": "Done on",
+  "لفوق": "Move up",
+  "لتحت": "Move down",
+  "مهام كل مرحلة وحالتها — اضغط الدائرة لتغيير الحالة": "Each phase's tasks and status — tap the circle to change status",
+  "مهمة": "Task",
+  "نسبة الإنجاز الكلية": "Overall completion",
+  "حسب الحالة": "By status",
+  "إخفاء اللي خلص": "Hide done",
+  "لا توجد مهام بعد": "No tasks yet",
+  "أضف مهام كل مرحلة وتابع اللي خلص واللي شغّال. ممكن تبدأ بالمهام المقترحة من كل مرحلة تحت.": "Add tasks for each phase and track what's done and in progress. You can start with each phase's suggested tasks below.",
+  "إضافة مهمة": "Add task",
+  "لا توجد مهام": "No tasks",
+  "المصروف": "Spent",
+  "مهام مقترحة": "Suggested tasks",
+  "الصور": "Photos",
+  "تعديل المهمة": "Edit task",
+  "مهمة جديدة": "New task",
+  "المهمة": "Task",
+  "مثال: عزل السطح": "e.g. roof insulation",
+  "الميعاد المطلوب (اختياري)": "Due date (optional)",
+  "حذف المهمة": "Delete task",
+  "هل تريد حذف المهمة دي؟": "Delete this task?",
+  "تم حذف المهمة": "Task deleted",
+  "رفع المخلفات من الموقع": "Remove debris from site",
+  "تنظيف الأدوار والسطح": "Clean floors and roof",
+  "تسوية الأرض حول المبنى": "Level the ground around the building",
+  "عزل الحمامات والمطابخ": "Waterproof bathrooms and kitchens",
+  "عزل السطح (مائي)": "Roof waterproofing",
+  "العزل الحراري للسطح": "Roof thermal insulation",
+  "اختبار غمر بالمياه": "Flood test",
+  "بناء البلوك للأدوار": "Blockwork for floors",
+  "أعمدة السور": "Boundary wall columns",
+  "بناء السور": "Build boundary wall",
+  "تركيب الأعتاب": "Install lintels",
+  "طرطشة الواجهات": "Facade spatter coat",
+  "بؤج وأوتار": "Plaster dots and screeds",
+  "محارة الواجهات": "Facade plastering",
+  "محارة السور": "Boundary wall plastering",
+  "اختيار خامة الواجهة": "Choose facade material",
+  "تشطيب الواجهة الأمامية": "Finish front facade",
+  "تشطيب الواجهة الجانبية": "Finish side facade",
+  "رسمة العمارة": "Building illustration",
+  "الصورة كبيرة على مساحة التخزين — جرّب صورة تانية": "The image is too big for this device's storage — try another one",
+  "تعذّرت قراءة الصورة": "Couldn't read the image",
+  "خلفية التطبيق (صورة عمارتك)": "App background (photo of your building)",
+  "الصورة بتتحفظ على الجهاز ده بس، وبتظهر في الرئيسية وخلف كل الصفحات": "The photo is saved on this device only and shows on the dashboard and behind every page",
+  "صورة الخلفية الحالية": "Current background photo",
+  "تغيير الصورة": "Change photo",
+  "اختيار صورة": "Choose photo",
+  "الرجوع للتصميم الافتراضي": "Back to default design",
   "الكمية أكبر من كل الأرصدة المتاحة (ينقص": "The quantity exceeds all available balances (short by",
   "الكمية أكبر من رصيد هذا القيد": "The quantity exceeds this entry's balance",
   "نسخة الملف": "File version",
@@ -1591,6 +1685,7 @@ function defaultSettings() {
     numerals: 'latin',
     highContrast: false,
     project: JSON.parse(JSON.stringify(DEFAULT_PROJECT)),
+    tasks: [],
   };
 }
 function createEmptyData() {
@@ -1610,6 +1705,7 @@ function migrate(input) {
   d.settings = { ...def, ...(d.settings || {}) };
   d.settings.phaseBudgets = { ...def.phaseBudgets, ...((d.settings && d.settings.phaseBudgets) || {}) };
   d.settings.project = { ...def.project, ...((d.settings && d.settings.project) || {}) };
+  if (!Array.isArray(d.settings.tasks)) d.settings.tasks = [];
   if (!Number.isInteger(d.settings.baseline)) d.settings.baseline = Math.round(Number(d.settings.baseline) || DEFAULT_BASELINE);
   d.entries = d.entries.map((e) => ({
     notes: '', partyId: null, linkedEntryId: null, phase: null, isDemo: false, ...e,
@@ -2394,14 +2490,14 @@ function ProgressBar({ pct, status }) {
 }
 
 // زرار تبديل اللغة — يعرض اسم اللغة التانية
-function LangToggle({ wide }) {
+function LangToggle({ wide, compact }) {
   const { t, lang, setLang } = useTheme();
   const next = lang === 'en' ? 'ar' : 'en';
   return (
     <button type="button" onClick={() => setLang(next)} lang={next}
       className={cx('min-h-11 min-w-11 px-3 rounded-xl flex items-center justify-center gap-1 font-bold text-sm shrink-0 border-2 border-current', wide ? 'w-full' : '')}
       aria-label={next === 'en' ? 'Switch to English' : 'التحويل للعربية'}>
-      <Globe size={16} aria-hidden="true" />{next === 'en' ? 'English' : 'عربي'}
+      {!compact && <Globe size={16} aria-hidden="true" />}{compact ? (next === 'en' ? 'EN' : 'ع') : (next === 'en' ? 'English' : 'عربي')}
     </button>
   );
 }
@@ -2961,6 +3057,8 @@ const NAV_ITEMS = [
   { id: 'entry', get label() { return tr('إدخال'); }, icon: PlusCircle, mobile: 'bar', component: EntryPage },
   { id: 'ledger', get label() { return tr('السجل'); }, icon: List, mobile: 'bar', component: LedgerPage },
   { id: 'phases', get label() { return tr('المراحل'); }, icon: Layers, mobile: 'bar', component: PhasesPage },
+  { id: 'progress', get label() { return tr('تقدم الأعمال'); }, icon: ListChecks, mobile: 'more', component: ProgressPage },
+  { id: 'photos', get label() { return tr('صور الموقع'); }, icon: Camera, mobile: 'more', component: PhotosPage },
   { id: 'materials', get label() { return tr('المواد'); }, icon: Package, mobile: 'more', component: MaterialsPage },
   { id: 'labor', get label() { return tr('العمالة'); }, icon: HardHat, mobile: 'more', component: LaborPage },
   { id: 'misc', get label() { return tr('النثريات'); }, icon: Coffee, mobile: 'more', component: MiscPage },
@@ -2991,6 +3089,223 @@ const compactEGP = (k, numerals) => {
   return numerals === 'arabic' ? toArabicNumerals(s) : s;
 };
 
+// --- الخلفية والرسمة (الوضع العادي فقط — الإضاءة العالية تفضل سادة للقراءة في الشمس) ---
+const BG_KEY = 'building-ledger-bg';
+const BLUEPRINT_BG = {
+  backgroundColor: '#0b1220',
+  backgroundImage: [
+    'radial-gradient(ellipse 80% 50% at 50% -10%, rgba(245,158,11,0.18), transparent 70%)',
+    'radial-gradient(ellipse 60% 40% at 100% 100%, rgba(29,111,201,0.18), transparent 70%)',
+    'linear-gradient(rgba(148,163,184,0.07) 1px, transparent 1px)',
+    'linear-gradient(90deg, rgba(148,163,184,0.07) 1px, transparent 1px)',
+  ].join(','),
+  backgroundSize: '100% 100%, 100% 100%, 28px 28px, 28px 28px',
+};
+
+// طبقة ثابتة خلف كل الصفحات: صورة المستخدم (بتعتيم) أو خلفية المخطط الهندسي
+function PageBackdrop() {
+  const { hc, bgImage } = useTheme();
+  if (hc) return null;
+  return (
+    <div className="fixed inset-0 -z-10 pointer-events-none print:hidden" aria-hidden="true">
+      {bgImage ? (
+        <>
+          <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${bgImage})` }} />
+          <div className="absolute inset-0 bg-slate-950/85" />
+        </>
+      ) : (
+        <>
+          <div className="absolute inset-0" style={BLUEPRINT_BG} />
+          <Skyline className="absolute bottom-0 inset-x-0 w-full h-40 opacity-40" />
+        </>
+      )}
+    </div>
+  );
+}
+
+function Skyline({ className }) {
+  return (
+    <svg className={className} viewBox="0 0 1200 160" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <path fill="#1e293b" d="M0 160V110h40V80h50v30h30V60h60v50h20V90h45v70zM245 160V70h70v90zM330 160V40h55v120zM400 160V95h40V75h60v85zM515 160V55h80v105zM610 160V85h50v75zM675 160V30h65v130zM755 160V100h40V70h55v90zM865 160V50h70v110zM950 160V90h45v70zM1010 160V65h60v95zM1085 160V95h35V80h80v80z" />
+      <path fill="#f59e0b" opacity="0.5" d="M345 55h8v8h-8zM365 75h8v8h-8zM530 70h8v8h-8zM560 95h8v8h-8zM690 45h8v8h-8zM715 70h8v8h-8zM880 65h8v8h-8zM905 90h8v8h-8zM1025 80h8v8h-8z" />
+    </svg>
+  );
+}
+
+// رسمة العمارة: عدد الأدوار من بيانات المشروع (الدور الأول بدروم تحت الأرض)
+function BuildingArt({ floors = FLOORS_COUNT, className }) {
+  const n = Math.min(Math.max(Math.round(floors) || 1, 1), 10);
+  const W = 240, H = 210, ground = 175, bw = 120, bx = 70;
+  const fh = Math.min(30, (ground - 30) / Math.max(n - 1, 1));
+  const lit = (i, j) => ((i * 7 + j * 3) % 5 === 0);
+  return (
+    <svg className={className} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tr('رسمة العمارة')}>
+      {/* الونش */}
+      <g stroke="#f59e0b" strokeWidth="3" fill="none">
+        <path d={`M200 ${ground}V20M200 20H110M200 20l24 0M200 34l-14-14M200 48l-14-14`} />
+        <path d="M135 20v34" strokeWidth="1.5" />
+      </g>
+      <rect x="128" y="54" width="14" height="10" fill="#f59e0b" rx="2" />
+      {/* البدروم + الأدوار */}
+      {Array.from({ length: n }).map((_, i) => {
+        const basement = i === 0;
+        const y = basement ? ground : ground - i * fh;
+        const h = basement ? 26 : fh;
+        return (
+          <g key={i}>
+            <rect x={bx} y={basement ? y : y} width={bw} height={h} fill={basement ? '#1e293b' : i % 2 ? '#475569' : '#52627a'} stroke="#0f172a" strokeWidth="1.5" />
+            {Array.from({ length: 4 }).map((__, j) => (
+              <rect key={j} x={bx + 10 + j * 28} y={y + h * 0.28} width="16" height={Math.max(h * 0.45, 4)} rx="1.5"
+                fill={basement ? '#0f172a' : lit(i, j) ? '#fbbf24' : '#93c5fd'} opacity={basement ? 0.9 : lit(i, j) ? 1 : 0.55} />
+            ))}
+          </g>
+        );
+      })}
+      {/* السقالة على الواجهة */}
+      <g stroke="#cbd5e1" strokeWidth="1.5" opacity="0.8">
+        <path d={`M${bx - 10} ${ground}V${ground - (n - 1) * fh}M${bx - 2} ${ground}V${ground - (n - 1) * fh}`} />
+        {Array.from({ length: n }).map((_, i) => <path key={i} d={`M${bx - 10} ${ground - i * fh}h8`} />)}
+      </g>
+      {/* الأرض */}
+      <rect x="0" y={ground} width={W} height="3" fill="#f59e0b" />
+      <rect x="20" y={ground + 3} width="200" height="1.5" fill="#64748b" />
+    </svg>
+  );
+}
+
+// بانر الرئيسية: صورة العمارة لو موجودة، وإلا تدرج + رسمة
+function DashboardBanner({ action }) {
+  const { hc, bgImage, t } = useTheme();
+  if (hc) {
+    return <PageHeader title={tr('لوحة التحكم')} subtitle={`${PROJECT.name} · ${PROJECT.location} · ${PROJECT.building}`} icon={Building2} action={action} />;
+  }
+  const dir = isEN() ? 'right' : 'left';
+  return (
+    <div className="relative overflow-hidden rounded-2xl shadow-xl border border-white/10 min-h-44 sm:min-h-52 text-white">
+      {bgImage ? (
+        <>
+          <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${bgImage})` }} aria-hidden="true" />
+          <div className="absolute inset-0 bg-slate-950/80 sm:hidden" aria-hidden="true" />
+          <div className="absolute inset-0 hidden sm:block" style={{ background: `linear-gradient(to ${dir}, rgba(2,6,23,0.92) 0%, rgba(2,6,23,0.82) 45%, rgba(2,6,23,0.25) 100%)` }} aria-hidden="true" />
+        </>
+      ) : (
+        <>
+          <div className="absolute inset-0" style={{ background: 'linear-gradient(135deg, #0f172a 0%, #172554 55%, #1e3a8a 100%)' }} aria-hidden="true" />
+          <div className="absolute inset-0" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px)', backgroundSize: '22px 22px' }} aria-hidden="true" />
+          <BuildingArt className="absolute bottom-0 end-0 h-40 sm:h-52 w-auto opacity-30 sm:opacity-100" />
+        </>
+      )}
+      <div className="relative p-5 sm:p-6 max-w-xl">
+        <div className="flex items-center gap-2 text-amber-400 text-sm font-extrabold"><Building2 size={18} aria-hidden="true" />{tr('لوحة التحكم')}</div>
+        <h1 className="text-2xl sm:text-3xl font-black mt-1 leading-tight">{PROJECT.name}</h1>
+        <p className="text-sm text-slate-200 mt-1">{PROJECT.location}</p>
+        <p className="text-sm text-slate-200">{PROJECT.building} · {formatNumber(TOTAL_FLOOR_AREA_M2)} {tr('م²')}</p>
+        <div className="mt-4">{action}</div>
+      </div>
+    </div>
+  );
+}
+
+// تصغير الصورة قبل حفظها (أقصى عرض 1600 بكسل، JPEG) عشان تتخزن على الجهاز
+function resizeImageFile(file, maxW = 1600, quality = 0.75) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxW / img.width);
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('img')); };
+    img.src = url;
+  });
+}
+
+function BackgroundField() {
+  const { t, bgImage, setBgImage } = useTheme();
+  const [err, setErr] = useState(null);
+  const inputRef = useRef(null);
+  const onFile = async (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    setErr(null);
+    try {
+      let d = await resizeImageFile(f);
+      if (d.length > 1500000) d = await resizeImageFile(f, 1100, 0.65);
+      if (!setBgImage(d)) setErr(tr('الصورة كبيرة على مساحة التخزين — جرّب صورة تانية'));
+    } catch (x) { setErr(tr('تعذّرت قراءة الصورة')); }
+  };
+  return (
+    <Field label={tr('خلفية التطبيق (صورة عمارتك)')} hint={tr('الصورة بتتحفظ على الجهاز ده بس، وبتظهر في الرئيسية وخلف كل الصفحات')}>
+      <div className="flex items-center gap-3 flex-wrap">
+        {bgImage
+          ? <img src={bgImage} alt={tr('صورة الخلفية الحالية')} className="w-24 h-16 object-cover rounded-xl border-2 border-slate-300" />
+          : <div className={cx('w-24 h-16 rounded-xl overflow-hidden flex items-end justify-center', t.inset)} style={{ background: 'linear-gradient(135deg, #0f172a, #1e3a8a)' }}><BuildingArt className="h-14 w-auto" /></div>}
+        <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={onFile} />
+        <Btn icon={Upload} onClick={() => inputRef.current && inputRef.current.click()}>{bgImage ? tr('تغيير الصورة') : tr('اختيار صورة')}</Btn>
+        {bgImage && <Btn icon={Trash2} onClick={() => setBgImage(null)}>{tr('الرجوع للتصميم الافتراضي')}</Btn>}
+      </div>
+      {err && <p className={cx('text-sm font-bold mt-2', t.dangerText)}>{err}</p>}
+    </Field>
+  );
+}
+
+function ProgressSummaryCard() {
+  const { data, go } = useApp();
+  const { t, fmt } = useTheme();
+  const tasks = data.settings.tasks || [];
+  const prog = useMemo(() => selectTaskProgress(tasks), [tasks]);
+  return (
+    <Card className="space-y-3">
+      <div className="flex items-center justify-between gap-2"><h3 className="text-lg font-extrabold flex items-center gap-2"><ListChecks size={20} aria-hidden="true" />{tr('تقدم الأعمال')}</h3><Btn size="sm" onClick={() => go('progress')}>{tasks.length ? tr('فتح') : tr('ابدأ')}</Btn></div>
+      {!tasks.length ? (
+        <p className={cx('text-sm', t.cardMuted)}>{tr('أضف مهام كل مرحلة وتابع نسبة الإنجاز من هنا.')}</p>
+      ) : (
+        <>
+          <div className="flex items-end justify-between gap-2">
+            <div className="text-3xl font-black tabular-nums">{fmt.num(prog.overall)}%</div>
+            <div className={cx('text-sm font-bold', t.cardMuted)}>{fmt.num(prog.done)}/{fmt.num(prog.total)} {tr('مهمة خلصت')}</div>
+          </div>
+          <ul className="space-y-2">
+            {PHASES.filter((ph) => prog.byPhase[ph.id]).map((ph) => (
+              <li key={ph.id} className="grid grid-cols-[minmax(0,7rem)_1fr_3rem] items-center gap-2 text-sm">
+                <span className="font-bold truncate">{ph.id} {ph.short}</span>
+                <ProgressBar pct={prog.pct(prog.byPhase[ph.id])} status="ok" />
+                <span className="font-bold tabular-nums text-end">{fmt.num(prog.pct(prog.byPhase[ph.id]))}%</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Card>
+  );
+}
+
+function RecentPhotosCard() {
+  const { go } = useApp();
+  const { t } = useTheme();
+  const [photos] = usePhotos();
+  const recent = useMemo(() => (photos || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.createdAt - a.createdAt).slice(0, 6), [photos]);
+  return (
+    <Card className="space-y-3">
+      <div className="flex items-center justify-between gap-2"><h3 className="text-lg font-extrabold flex items-center gap-2"><Camera size={20} aria-hidden="true" />{tr('آخر صور الموقع')}</h3><Btn size="sm" onClick={() => go('photos')}>{recent.length ? tr('كل الصور') : tr('تصوير')}</Btn></div>
+      {recent.length ? (
+        <div className="grid grid-cols-3 gap-2">
+          {recent.map((p) => (
+            <button key={p.id} type="button" onClick={() => go('photos')} className="aspect-square rounded-xl overflow-hidden bg-slate-200">
+              <img src={p.thumb} alt={p.caption || tr('صورة من الموقع')} className="w-full h-full object-cover" loading="lazy" />
+            </button>
+          ))}
+        </div>
+      ) : <p className={cx('text-sm', t.cardMuted)}>{tr('صوّر الشغل من الموقع وتابع التقدم بالصور.')}</p>}
+    </Card>
+  );
+}
+
 // --- 8.1 لوحة التحكم ---
 function DashboardPage() {
   const { data, go } = useApp();
@@ -3005,9 +3320,18 @@ function DashboardPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={tr("لوحة التحكم")} subtitle={`${PROJECT.name} · ${PROJECT.location} · ${PROJECT.building}`} icon={Building2}
-        action={<Btn size="sm" icon={Pencil} onClick={() => go('settings')}>{tr("بيانات المشروع")}</Btn>} />
+      <DashboardBanner action={(
+        <div className="flex flex-wrap gap-2">
+          <Btn size="sm" variant="primary" icon={Camera} onClick={() => go('photos')}>{tr('صور الموقع')}</Btn>
+          <Btn size="sm" icon={ListChecks} onClick={() => go('progress')}>{tr('تقدم الأعمال')}</Btn>
+          <Btn size="sm" icon={Pencil} onClick={() => go('settings')}>{tr("بيانات المشروع")}</Btn>
+        </div>
+      )} />
       <StatCard hero icon={Wallet} label={tr("صافي تكلفة الاستكمال")} k={totals.net} hint={tr("إجمالي المصروفات ناقص المرتجعات والخصومات")} />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <ProgressSummaryCard />
+        <RecentPhotosCard />
+      </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard icon={FileText} label={tr("إجمالي مصروفات الاستكمال")} k={totals.gross} />
         <StatCard icon={RotateCcw} label={tr("المرتجعات والخصومات")} k={totals.reductions} />
@@ -3645,6 +3969,7 @@ function SettingsPage() {
         <Field label="اللغة / Language">
           <Segmented options={[{ id: 'ar', label: 'العربية' }, { id: 'en', label: 'English' }]} value={lang} onChange={setLang} />
         </Field>
+        <BackgroundField />
         <Field label={tr("نوع الأرقام")}>
           <Segmented options={[{ id: 'latin', label: '1,234' }, { id: 'arabic', label: '١٬٢٣٤' }]} value={data.settings.numerals} onChange={(v) => updateSettings({ numerals: v })} />
         </Field>
@@ -3874,6 +4199,509 @@ function PrintReport({ data }) {
   );
 }
 
+// --- 8.13 صور الموقع ---
+/* الصور تتخزن منفصلة عن الحسابات:
+ *  - مع حساب Google: Firestore ← users/{uid}/photos/{id} (البيانات + صورة مصغّرة) و users/{uid}/photoFull/{id} (الصورة الكاملة)
+ *  - بدون حساب: IndexedDB على الجهاز (قاعدة building-ledger-photos)
+ * الصورة بتتصغّر قبل الحفظ (أقصى عرض 1600 بكسل) عشان تفضل أقل من حد Firestore (1 ميجا للمستند). */
+const PHOTO_DB = 'building-ledger-photos';
+function idbOpen() {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') { reject(new Error('no-idb')); return; }
+    const req = indexedDB.open(PHOTO_DB, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('full')) db.createObjectStore('full', { keyPath: 'id' });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function idbRun(store, mode, fn) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, mode);
+    const r = fn(tx.objectStore(store));
+    tx.oncomplete = () => resolve(r && 'result' in r ? r.result : undefined);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+const localPhotoListeners = new Set();
+const localPhotoStore = {
+  subscribe(cb) {
+    const load = () => idbRun('meta', 'readonly', (s) => s.getAll()).then((list) => cb(list || [])).catch(() => cb([]));
+    localPhotoListeners.add(load); load();
+    return () => localPhotoListeners.delete(load);
+  },
+  async add(meta, full) { await idbRun('full', 'readwrite', (s) => s.put({ id: meta.id, data: full })); await idbRun('meta', 'readwrite', (s) => s.put(meta)); localPhotoListeners.forEach((f) => f()); },
+  async update(id, patch) {
+    const cur = await idbRun('meta', 'readonly', (s) => s.get(id));
+    if (cur) await idbRun('meta', 'readwrite', (s) => s.put({ ...cur, ...patch }));
+    localPhotoListeners.forEach((f) => f());
+  },
+  async remove(id) { await idbRun('meta', 'readwrite', (s) => s.delete(id)); await idbRun('full', 'readwrite', (s) => s.delete(id)); localPhotoListeners.forEach((f) => f()); },
+  async getFull(id) { const r = await idbRun('full', 'readonly', (s) => s.get(id)); return r ? r.data : null; },
+};
+const cloudPhotoStore = (uid) => {
+  const fb = getFirebase();
+  return {
+    subscribe(cb) {
+      return onSnapshot(collection(fb.db, `users/${uid}/photos`), (snap) => cb(snap.docs.map((d) => d.data())), () => cb([]));
+    },
+    async add(meta, full) {
+      // الصورة الكاملة الأول، وبعدين البيانات — عشان الصورة متظهرش ناقصة على جهاز تاني
+      await setDoc(doc(fb.db, `users/${uid}/photoFull/${meta.id}`), { data: full });
+      await setDoc(doc(fb.db, `users/${uid}/photos/${meta.id}`), meta);
+    },
+    update: (id, patch) => setDoc(doc(fb.db, `users/${uid}/photos/${id}`), patch, { merge: true }),
+    async remove(id) { await deleteDoc(doc(fb.db, `users/${uid}/photos/${id}`)); await deleteDoc(doc(fb.db, `users/${uid}/photoFull/${id}`)); },
+    async getFull(id) { const s = await getDoc(doc(fb.db, `users/${uid}/photoFull/${id}`)); return s.exists() ? s.data().data : null; },
+  };
+};
+function usePhotoStore() {
+  const { cloudUid } = useApp();
+  return useMemo(() => (cloudUid ? cloudPhotoStore(cloudUid) : localPhotoStore), [cloudUid]);
+}
+function usePhotos() {
+  const store = usePhotoStore();
+  const [photos, setPhotos] = useState(null);
+  useEffect(() => store.subscribe(setPhotos), [store]);
+  return [photos, store];
+}
+const fileDateISO = (f) => {
+  const d = new Date(f && f.lastModified ? f.lastModified : Date.now());
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+function PhotosPage() {
+  const { t, fmt } = useTheme();
+  const [photos, store] = usePhotos();
+  const [f, setF] = useState({ phase: '', from: '', to: '', q: '', sort: 'new' });
+  const [pending, setPending] = useState(null); // صور مختارة قبل الحفظ
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const [viewId, setViewId] = useState(null);
+  const camRef = useRef(null);
+  const galRef = useRef(null);
+
+  const onPick = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!files.length) return;
+    setErr(null); setBusy(true);
+    try {
+      const items = [];
+      for (const file of files) {
+        let full = await resizeImageFile(file, 1600, 0.72);
+        if (full.length > 900000) full = await resizeImageFile(file, 1200, 0.6);
+        const thumb = await resizeImageFile(file, 360, 0.6);
+        items.push({ full, thumb, date: fileDateISO(file) });
+      }
+      setPending({ items, phase: f.phase && f.phase !== UNASSIGNED ? f.phase : '', caption: '', date: items[0].date });
+    } catch (x) { setErr(tr('تعذّرت قراءة الصورة')); }
+    setBusy(false);
+  };
+  const savePending = async () => {
+    setBusy(true); setErr(null);
+    try {
+      const now = Date.now();
+      for (let i = 0; i < pending.items.length; i += 1) {
+        const it = pending.items[i];
+        const meta = { id: uid('ph'), createdAt: now + i, date: pending.date || it.date, phase: pending.phase || null, caption: pending.caption.trim(), thumb: it.thumb };
+        await store.add(meta, it.full);
+      }
+      setPending(null);
+    } catch (x) { setErr(tr('تعذّر حفظ الصورة — تأكد من الإنترنت أو مساحة الجهاز')); }
+    setBusy(false);
+  };
+
+  const list = useMemo(() => {
+    if (!photos) return [];
+    const q = foldArabic(f.q || '').trim();
+    let r = photos.filter((p) => (!f.phase || (f.phase === UNASSIGNED ? !p.phase : p.phase === f.phase))
+      && (!f.from || p.date >= f.from) && (!f.to || p.date <= f.to)
+      && (!q || foldArabic(`${p.caption || ''} ${p.phase || ''} ${p.phase ? getPhase(p.phase).name : ''}`).includes(q)));
+    const byNew = (a, b) => (b.date || '').localeCompare(a.date || '') || b.createdAt - a.createdAt;
+    if (f.sort === 'old') r = r.sort((a, b) => -byNew(a, b));
+    else if (f.sort === 'phase') r = r.sort((a, b) => (PHASE_IDS.indexOf(a.phase) + 1 || 999) - (PHASE_IDS.indexOf(b.phase) + 1 || 999) || byNew(a, b));
+    else r = r.sort(byNew);
+    return r;
+  }, [photos, f]);
+  // تجميع: بالمرحلة لو الترتيب بالمرحلة، وإلا باليوم
+  const groups = useMemo(() => {
+    const m = new Map();
+    list.forEach((p) => {
+      const k = f.sort === 'phase' ? (p.phase || UNASSIGNED) : p.date;
+      if (!m.has(k)) m.set(k, []);
+      m.get(k).push(p);
+    });
+    return [...m.entries()];
+  }, [list, f.sort]);
+  const viewIdx = list.findIndex((p) => p.id === viewId);
+  const filtered = f.phase || f.from || f.to || f.q;
+
+  return (
+    <div className="space-y-4">
+      <PageHeader title={tr('صور الموقع')} subtitle={tr('صوّر الشغل في الموقع، وكل صورة تتحفظ بتاريخها ومرحلتها')} icon={Camera} />
+      <Card className="space-y-3">
+        <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPick} />
+        <input ref={galRef} type="file" accept="image/*" multiple className="hidden" onChange={onPick} />
+        <div className="grid grid-cols-2 gap-2">
+          <Btn variant="primary" size="lg" icon={Camera} disabled={busy} onClick={() => camRef.current && camRef.current.click()}>{tr('تصوير')}</Btn>
+          <Btn size="lg" icon={ImageIcon} disabled={busy} onClick={() => galRef.current && galRef.current.click()}>{tr('من المعرض')}</Btn>
+        </div>
+        {busy && <p className="text-sm font-bold flex items-center gap-2"><RotateCcw size={16} className="animate-spin" aria-hidden="true" />{tr('جاري تجهيز الصور…')}</p>}
+        {err && <p className={cx('text-sm font-bold', t.dangerText)} role="alert">{err}</p>}
+      </Card>
+
+      <Card className="space-y-3">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
+          <Field label={tr('المرحلة')}>
+            <Select value={f.phase} onChange={(e) => setF({ ...f, phase: e.target.value })}>
+              <option value="">{tr('كل المراحل')}</option>
+              {PHASES.map((p) => <option key={p.id} value={p.id}>{p.id} {p.short}</option>)}
+              <option value={UNASSIGNED}>{UNASSIGNED_LABEL}</option>
+            </Select>
+          </Field>
+          <Field label={tr('الترتيب')}>
+            <Select value={f.sort} onChange={(e) => setF({ ...f, sort: e.target.value })}>
+              <option value="new">{tr('الأحدث الأول')}</option>
+              <option value="old">{tr('الأقدم الأول')}</option>
+              <option value="phase">{tr('حسب المرحلة')}</option>
+            </Select>
+          </Field>
+          <Field label={tr('من تاريخ')}><TextInput type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></Field>
+          <Field label={tr('إلى تاريخ')}><TextInput type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></Field>
+          <Field label={tr('بحث')} className="col-span-2 lg:col-span-1"><TextInput value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} placeholder={tr('الوصف…')} /></Field>
+        </div>
+        <div className="flex items-center justify-between gap-2 text-sm font-bold">
+          <span>{fmt.num(list.length)} {tr('صورة')}</span>
+          {filtered && <button type="button" className="underline min-h-11" onClick={() => setF({ phase: '', from: '', to: '', q: '', sort: f.sort })}>{tr('مسح الفلاتر')}</button>}
+        </div>
+      </Card>
+
+      {photos === null ? (
+        <p className={cx('text-sm font-bold', t.pageMuted)}>{tr('جاري التحميل…')}</p>
+      ) : !list.length ? (
+        <EmptyState icon={Camera} title={photos.length ? tr('لا توجد نتائج') : tr('لا توجد صور بعد')}
+          text={photos.length ? tr('جرّب كلمة بحث أخرى أو امسح الفلاتر.') : tr('اضغط «تصوير» وصوّر الشغل في الموقع، والصور هتتجمّع هنا بالتاريخ والمرحلة.')}
+          actionLabel={photos.length ? tr('مسح الفلاتر') : tr('تصوير')}
+          onAction={() => (photos.length ? setF({ phase: '', from: '', to: '', q: '', sort: f.sort }) : camRef.current && camRef.current.click())} />
+      ) : groups.map(([k, items]) => (
+        <section key={k} className="space-y-2">
+          <h2 className="font-extrabold flex items-center gap-2">
+            {f.sort === 'phase'
+              ? <>{k === UNASSIGNED ? UNASSIGNED_LABEL : `${k} — ${getPhase(k).name}`}</>
+              : <><Calendar size={16} aria-hidden="true" />{fmt.date(k, { weekday: true })}</>}
+            <span className={cx('text-sm font-bold', t.pageMuted)}>({fmt.num(items.length)})</span>
+          </h2>
+          <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2">
+            {items.map((p) => (
+              <button key={p.id} type="button" onClick={() => setViewId(p.id)} className="relative aspect-square rounded-xl overflow-hidden bg-slate-800 border-2 border-white/10 focus:outline-none focus:ring-4 focus:ring-amber-500">
+                <img src={p.thumb} alt={p.caption || tr('صورة من الموقع')} className="w-full h-full object-cover" loading="lazy" />
+                {p.phase && <span className="absolute top-1 start-1 rounded-md bg-slate-950/80 text-white text-xs font-bold px-1.5 py-0.5">{p.phase}</span>}
+                {p.caption && <span className="absolute bottom-0 inset-x-0 bg-slate-950/80 text-white text-xs font-semibold px-1.5 py-1 truncate text-start">{p.caption}</span>}
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
+
+      <Modal open={!!pending} onClose={() => !busy && setPending(null)} title={tr('حفظ الصور')}
+        footer={pending && (
+          <>
+            <Btn onClick={() => setPending(null)} disabled={busy}>{tr('إلغاء')}</Btn>
+            <Btn variant="primary" icon={Check} onClick={savePending} disabled={busy}>{busy ? tr('جاري الحفظ…') : `${tr('حفظ')} (${fmt.num(pending.items.length)})`}</Btn>
+          </>
+        )}>
+        {pending && (
+          <div className="space-y-3">
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {pending.items.map((it, i) => <img key={i} src={it.thumb} alt="" className="w-24 h-24 object-cover rounded-xl shrink-0" />)}
+            </div>
+            <Field label={tr('المرحلة')}>
+              <PhaseButtons value={pending.phase || null} onChange={(v) => setPending({ ...pending, phase: v || '' })} />
+            </Field>
+            <Field label={tr('الوصف (اختياري)')}><TextInput value={pending.caption} onChange={(e) => setPending({ ...pending, caption: e.target.value })} placeholder={tr('مثال: عزل السطح بعد الطبقة التانية')} /></Field>
+            <Field label={tr('التاريخ')}><TextInput type="date" value={pending.date} onChange={(e) => setPending({ ...pending, date: e.target.value })} /></Field>
+          </div>
+        )}
+      </Modal>
+
+      {viewIdx >= 0 && (
+        <PhotoViewer photo={list[viewIdx]} store={store}
+          onPrev={viewIdx > 0 ? () => setViewId(list[viewIdx - 1].id) : null}
+          onNext={viewIdx < list.length - 1 ? () => setViewId(list[viewIdx + 1].id) : null}
+          onClose={() => setViewId(null)} />
+      )}
+    </div>
+  );
+}
+
+function PhotoViewer({ photo, store, onPrev, onNext, onClose }) {
+  const { t, fmt } = useTheme();
+  const [full, setFull] = useState(null);
+  const [edit, setEdit] = useState(null);
+  const [confirmDel, setConfirmDel] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    setFull(null); setEdit(null);
+    store.getFull(photo.id).then((d) => { if (alive) setFull(d); }).catch(() => {});
+    return () => { alive = false; };
+  }, [photo.id, store]);
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+      const fwd = isEN() ? 'ArrowRight' : 'ArrowLeft';
+      const back = isEN() ? 'ArrowLeft' : 'ArrowRight';
+      if (e.key === fwd && onNext) onNext();
+      if (e.key === back && onPrev) onPrev();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onPrev, onNext, onClose]);
+  const save = async () => { await store.update(photo.id, { caption: edit.caption.trim(), phase: edit.phase || null, date: edit.date || photo.date }); setEdit(null); };
+  const navBtn = 'min-h-11 min-w-11 rounded-full bg-slate-950/70 text-white flex items-center justify-center border border-white/30 disabled:opacity-30';
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950 text-white flex flex-col print:hidden" role="dialog" aria-modal="true" aria-label={tr('عرض الصورة')}>
+      <div className="flex items-center justify-between gap-2 p-2 border-b border-white/10">
+        <div className="min-w-0 px-2">
+          <div className="font-extrabold truncate">{photo.caption || tr('صورة من الموقع')}</div>
+          <div className="text-xs text-slate-300">{fmt.date(photo.date, { weekday: true })}{photo.phase ? ` · ${photo.phase} ${getPhase(photo.phase).short}` : ''}</div>
+        </div>
+        <div className="flex items-center gap-1 shrink-0">
+          {full && <a href={full} download={`${photo.date}-${photo.id}.jpg`} className={navBtn} aria-label={tr('تنزيل')}><Download size={18} /></a>}
+          <button type="button" className={navBtn} onClick={() => setEdit({ caption: photo.caption || '', phase: photo.phase || '', date: photo.date })} aria-label={tr('تعديل')}><Pencil size={18} /></button>
+          <button type="button" className={navBtn} onClick={() => setConfirmDel(true)} aria-label={tr('حذف')}><Trash2 size={18} /></button>
+          <button type="button" className={navBtn} onClick={onClose} aria-label={tr('إغلاق')}><X size={20} /></button>
+        </div>
+      </div>
+      <div className="relative flex-1 min-h-0 flex items-center justify-center">
+        <img src={full || photo.thumb} alt={photo.caption || tr('صورة من الموقع')} className="max-w-full max-h-full object-contain" />
+        {!full && <span className="absolute bottom-3 rounded-lg bg-slate-950/80 px-2 py-1 text-xs font-bold">{tr('جاري تحميل الصورة الكاملة…')}</span>}
+        <button type="button" className={cx(navBtn, 'absolute start-2 top-1/2 -translate-y-1/2')} onClick={onPrev || undefined} disabled={!onPrev} aria-label={tr('السابقة')}><ChevronLeft size={22} className="rtl:rotate-180" /></button>
+        <button type="button" className={cx(navBtn, 'absolute end-2 top-1/2 -translate-y-1/2')} onClick={onNext || undefined} disabled={!onNext} aria-label={tr('التالية')}><ChevronLeft size={22} className="ltr:rotate-180" /></button>
+      </div>
+      <Modal open={!!edit} onClose={() => setEdit(null)} title={tr('تعديل الصورة')}
+        footer={<><Btn onClick={() => setEdit(null)}>{tr('إلغاء')}</Btn><Btn variant="primary" icon={Check} onClick={save}>{tr('حفظ')}</Btn></>}>
+        {edit && (
+          <div className="space-y-3">
+            <Field label={tr('المرحلة')}><PhaseButtons value={edit.phase || null} onChange={(v) => setEdit({ ...edit, phase: v || '' })} /></Field>
+            <Field label={tr('الوصف (اختياري)')}><TextInput value={edit.caption} onChange={(e) => setEdit({ ...edit, caption: e.target.value })} /></Field>
+            <Field label={tr('التاريخ')}><TextInput type="date" value={edit.date} onChange={(e) => setEdit({ ...edit, date: e.target.value })} /></Field>
+          </div>
+        )}
+      </Modal>
+      <ConfirmDialog open={confirmDel} danger title={tr('حذف الصورة')} confirmLabel={tr('حذف')}
+        message={tr('الصورة هتتمسح من كل الأجهزة ومفيش تراجع.')}
+        onCancel={() => setConfirmDel(false)}
+        onConfirm={async () => { setConfirmDel(false); const next = onNext || onPrev; await store.remove(photo.id); if (!next) onClose(); else next(); }} />
+    </div>
+  );
+}
+
+// --- 8.14 تقدم الأعمال ---
+/* المهام محفوظة في settings.tasks (بتتزامن مع باقي الإعدادات).
+ * مهمة: { id, phase, title, status: 'todo'|'doing'|'done', order, due, doneAt } */
+const TASK_STATUSES = [
+  { id: 'todo', get label() { return tr('لسه'); } },
+  { id: 'doing', get label() { return tr('شغّال'); } },
+  { id: 'done', get label() { return tr('خلص'); } },
+];
+const NEXT_STATUS = { todo: 'doing', doing: 'done', done: 'todo' };
+// مهام مقترحة للمراحل الافتراضية — بتتضاف بلمسة وتتعدّل براحتك
+const SUGGESTED_TASKS = {
+  P1: ['رفع المخلفات من الموقع', 'تنظيف الأدوار والسطح', 'تسوية الأرض حول المبنى'],
+  P2: ['عزل الحمامات والمطابخ', 'عزل السطح (مائي)', 'العزل الحراري للسطح', 'اختبار غمر بالمياه'],
+  P3: ['بناء البلوك للأدوار', 'أعمدة السور', 'بناء السور', 'تركيب الأعتاب'],
+  P4: ['طرطشة الواجهات', 'بؤج وأوتار', 'محارة الواجهات', 'محارة السور'],
+  P5: ['اختيار خامة الواجهة', 'تشطيب الواجهة الأمامية', 'تشطيب الواجهة الجانبية'],
+};
+function selectTaskProgress(tasks) {
+  const byPhase = {};
+  const add = (k, tk) => {
+    if (!byPhase[k]) byPhase[k] = { total: 0, done: 0, doing: 0 };
+    byPhase[k].total += 1;
+    if (tk.status === 'done') byPhase[k].done += 1;
+    if (tk.status === 'doing') byPhase[k].doing += 1;
+  };
+  tasks.forEach((tk) => add(tk.phase || UNASSIGNED, tk));
+  const total = tasks.length;
+  const done = tasks.filter((x) => x.status === 'done').length;
+  // نص مهمة شغّالة = نص إنجاز
+  const pct = (o) => (o && o.total ? Math.round(((o.done + o.doing * 0.5) / o.total) * 100) : 0);
+  return { byPhase, total, done, doing: tasks.filter((x) => x.status === 'doing').length, pct, overall: pct({ total, done, doing: tasks.filter((x) => x.status === 'doing').length }) };
+}
+
+function StatusIcon({ status }) {
+  if (status === 'done') return <CheckCircle2 size={24} className="text-emerald-700" aria-hidden="true" />;
+  if (status === 'doing') return <span className="w-6 h-6 rounded-full border-4 border-amber-500 bg-gradient-to-r from-amber-500 from-50% to-transparent to-50%" aria-hidden="true" />;
+  return <span className="w-6 h-6 rounded-full border-4 border-slate-400" aria-hidden="true" />;
+}
+
+function ProgressPage() {
+  const { data, updateSettings, go } = useApp();
+  const { t, fmt, hc } = useTheme();
+  const tasks = data.settings.tasks || [];
+  const prog = useMemo(() => selectTaskProgress(tasks), [tasks]);
+  const spend = useMemo(() => selectByPhase(data.entries, data.settings), [data]);
+  const [view, setView] = useState('phase');
+  const [hideDone, setHideDone] = useState(false);
+  const [form, setForm] = useState(null); // { id?, title, phase, status, due }
+  const [delId, setDelId] = useState(null);
+
+  const save = (next, msg) => updateSettings({ tasks: next }, msg);
+  const sorted = (arr) => [...arr].sort((a, b) => a.order - b.order);
+  const cycle = (tk) => save(tasks.map((x) => (x.id === tk.id ? { ...x, status: NEXT_STATUS[x.status], doneAt: NEXT_STATUS[x.status] === 'done' ? todayISO() : null } : x)));
+  // تحريك مهمة لفوق/لتحت داخل نفس المجموعة
+  const move = (tk, dir, group) => {
+    const g = sorted(group);
+    const i = g.findIndex((x) => x.id === tk.id);
+    const j = i + dir;
+    if (j < 0 || j >= g.length) return;
+    const a = g[i], b = g[j];
+    save(tasks.map((x) => (x.id === a.id ? { ...x, order: b.order } : x.id === b.id ? { ...x, order: a.order } : x)));
+  };
+  const nextOrder = () => tasks.reduce((m, x) => Math.max(m, x.order || 0), 0) + 1;
+  const submit = () => {
+    const title = (form.title || '').trim();
+    if (!title) return;
+    if (form.id) save(tasks.map((x) => (x.id === form.id ? { ...x, title, phase: form.phase || null, status: form.status, due: form.due || '', doneAt: form.status === 'done' ? (x.doneAt || todayISO()) : null } : x)), tr('تم حفظ المهمة'));
+    else save([...tasks, { id: uid('t'), title, phase: form.phase || null, status: form.status || 'todo', due: form.due || '', order: nextOrder(), doneAt: form.status === 'done' ? todayISO() : null }], tr('تمت إضافة المهمة'));
+    setForm(null);
+  };
+  const addSuggested = (phaseId) => {
+    let o = nextOrder();
+    const have = new Set(tasks.filter((x) => x.phase === phaseId).map((x) => x.title));
+    const add = (SUGGESTED_TASKS[phaseId] || []).filter((title) => !have.has(title)).map((title) => ({ id: uid('t'), title, phase: phaseId, status: 'todo', due: '', order: o++, doneAt: null }));
+    if (add.length) save([...tasks, ...add], tr('تمت إضافة المهام المقترحة'));
+  };
+  const visible = (arr) => (hideDone ? arr.filter((x) => x.status !== 'done') : arr);
+  const late = (tk) => tk.due && tk.status !== 'done' && tk.due < todayISO();
+
+  const TaskRow = ({ tk, group }) => {
+    const g = sorted(group);
+    const i = g.findIndex((x) => x.id === tk.id);
+    return (
+      <li className={cx('flex items-center gap-2 py-1.5 border-b last:border-b-0', t.divider)}>
+        <button type="button" onClick={() => cycle(tk)} className="min-h-11 min-w-11 flex items-center justify-center rounded-xl shrink-0"
+          aria-label={`${tr('الحالة')}: ${TASK_STATUSES.find((s) => s.id === tk.status).label} — ${tr('اضغط للتغيير')}`}><StatusIcon status={tk.status} /></button>
+        <button type="button" className="flex-1 min-w-0 text-start min-h-11" onClick={() => setForm({ ...tk, phase: tk.phase || '' })}>
+          <div className={cx('font-bold break-words', tk.status === 'done' ? 'line-through opacity-60' : '')}>{tr(tk.title)}</div>
+          <div className="flex flex-wrap gap-1 mt-0.5">
+            {view === 'status' && <PhaseBadge phase={tk.phase} />}
+            {tk.status === 'doing' && <Badge accent>{tr('شغّال')}</Badge>}
+            {tk.due && <Badge className={late(tk) ? 'bg-red-700 text-white border-red-700' : ''}><Calendar size={12} aria-hidden="true" />{late(tk) ? `${tr('متأخر')} · ` : ''}{fmt.date(tk.due)}</Badge>}
+            {tk.status === 'done' && tk.doneAt && <span className={cx('text-xs', t.cardMuted)}>{tr('خلص في')} {fmt.date(tk.doneAt)}</span>}
+          </div>
+        </button>
+        <div className="flex flex-col shrink-0">
+          <button type="button" disabled={i <= 0} onClick={() => move(tk, -1, group)} className="min-h-6 min-w-11 flex items-center justify-center disabled:opacity-25" aria-label={tr('لفوق')}><ChevronUp size={18} /></button>
+          <button type="button" disabled={i >= g.length - 1} onClick={() => move(tk, 1, group)} className="min-h-6 min-w-11 flex items-center justify-center disabled:opacity-25" aria-label={tr('لتحت')}><ChevronDown size={18} /></button>
+        </div>
+      </li>
+    );
+  };
+
+  const phaseKeys = [...PHASE_IDS, ...(tasks.some((x) => !x.phase || !PHASE_IDS.includes(x.phase)) ? [UNASSIGNED] : [])];
+  const inPhase = (k) => tasks.filter((x) => (k === UNASSIGNED ? (!x.phase || !PHASE_IDS.includes(x.phase)) : x.phase === k));
+
+  return (
+    <div className="space-y-4">
+      <PageHeader title={tr('تقدم الأعمال')} subtitle={tr('مهام كل مرحلة وحالتها — اضغط الدائرة لتغيير الحالة')} icon={ListChecks}
+        action={<Btn variant="primary" size="sm" icon={Plus} onClick={() => setForm({ title: '', phase: '', status: 'todo', due: '' })}>{tr('مهمة')}</Btn>} />
+
+      <div className={cx('rounded-2xl p-5 shadow-lg', hc ? t.card : 'text-white border border-white/10')} style={hc ? undefined : { background: 'linear-gradient(135deg, #0f172a 0%, #172554 60%, #1e3a8a 100%)' }}>
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <div className={cx('text-sm font-bold', hc ? '' : 'text-amber-400')}>{tr('نسبة الإنجاز الكلية')}</div>
+            <div className="text-4xl font-black tabular-nums mt-1">{fmt.num(prog.overall)}%</div>
+            <div className={cx('text-sm mt-1', hc ? t.cardMuted : 'text-slate-200')}>{fmt.num(prog.done)} {tr('خلص')} · {fmt.num(prog.doing)} {tr('شغّال')} · {fmt.num(prog.total - prog.done - prog.doing)} {tr('لسه')}</div>
+          </div>
+          <div className="relative w-24 h-24 shrink-0" aria-hidden="true">
+            <svg viewBox="0 0 36 36" className="w-24 h-24 -rotate-90"><circle cx="18" cy="18" r="15.9" fill="none" stroke={hc ? '#cbd5e1' : 'rgba(255,255,255,0.15)'} strokeWidth="3.5" /><circle cx="18" cy="18" r="15.9" fill="none" stroke="#f59e0b" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${prog.overall} 100`} /></svg>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Segmented options={[{ id: 'phase', label: tr('حسب المرحلة') }, { id: 'status', label: tr('حسب الحالة') }]} value={view} onChange={setView} />
+        <label className="flex items-center gap-2 text-sm font-bold min-h-11 cursor-pointer">
+          <input type="checkbox" className="w-5 h-5 accent-amber-500" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} />{tr('إخفاء اللي خلص')}
+        </label>
+      </div>
+
+      {!tasks.length && (
+        <EmptyState icon={ListChecks} title={tr('لا توجد مهام بعد')} text={tr('أضف مهام كل مرحلة وتابع اللي خلص واللي شغّال. ممكن تبدأ بالمهام المقترحة من كل مرحلة تحت.')}
+          actionLabel={tr('إضافة مهمة')} onAction={() => setForm({ title: '', phase: '', status: 'todo', due: '' })} />
+      )}
+
+      {view === 'phase' ? phaseKeys.map((k) => {
+        const group = inPhase(k);
+        const p = prog.byPhase[k];
+        const pc = prog.pct(p);
+        const sp = spend.find((r) => r.id === k);
+        const ph = k === UNASSIGNED ? null : getPhase(k);
+        return (
+          <Card key={k} className="space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="font-extrabold">{ph ? `${k} — ${ph.name}` : UNASSIGNED_LABEL}</h3>
+                <div className={cx('text-xs', t.cardMuted)}>
+                  {p ? `${fmt.num(p.done)}/${fmt.num(p.total)} ${tr('مهمة خلصت')}` : tr('لا توجد مهام')}
+                  {sp && sp.net ? ` · ${tr('المصروف')} ${fmt.money(sp.net)}` : ''}
+                </div>
+              </div>
+              <div className="text-2xl font-black tabular-nums shrink-0">{fmt.num(pc)}%</div>
+            </div>
+            <ProgressBar pct={pc} status={pc >= 100 ? 'ok' : 'ok'} />
+            {visible(group).length > 0 && <ul>{sorted(visible(group)).map((tk) => <TaskRow key={tk.id} tk={tk} group={visible(group)} />)}</ul>}
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Btn size="sm" icon={Plus} onClick={() => setForm({ title: '', phase: k === UNASSIGNED ? '' : k, status: 'todo', due: '' })}>{tr('مهمة')}</Btn>
+              {ph && SUGGESTED_TASKS[k] && SUGGESTED_TASKS[k].some((title) => !group.some((x) => x.title === title)) && PROJECT_RAW.phases.find((x) => x.id === k && typeof x.keywords !== 'string')
+                && <Btn size="sm" icon={Sparkles} onClick={() => addSuggested(k)}>{tr('مهام مقترحة')}</Btn>}
+              {ph && <Btn size="sm" icon={Camera} onClick={() => go('photos')}>{tr('الصور')}</Btn>}
+            </div>
+          </Card>
+        );
+      }) : (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+          {TASK_STATUSES.filter((s) => !(hideDone && s.id === 'done')).map((s) => {
+            const group = tasks.filter((x) => x.status === s.id);
+            return (
+              <Card key={s.id} className="space-y-2">
+                <h3 className="font-extrabold flex items-center gap-2"><StatusIcon status={s.id} />{s.label} <span className={cx('text-sm', t.cardMuted)}>({fmt.num(group.length)})</span></h3>
+                {group.length ? <ul>{sorted(group).map((tk) => <TaskRow key={tk.id} tk={tk} group={group} />)}</ul> : <p className={cx('text-sm', t.cardMuted)}>—</p>}
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      <Modal open={!!form} onClose={() => setForm(null)} title={form && form.id ? tr('تعديل المهمة') : tr('مهمة جديدة')}
+        footer={form && (
+          <>
+            {form.id && <Btn variant="danger" icon={Trash2} onClick={() => { setDelId(form.id); setForm(null); }}>{tr('حذف')}</Btn>}
+            <Btn onClick={() => setForm(null)}>{tr('إلغاء')}</Btn>
+            <Btn variant="primary" icon={Check} disabled={!(form.title || '').trim()} onClick={submit}>{tr('حفظ')}</Btn>
+          </>
+        )}>
+        {form && (
+          <div className="space-y-3">
+            <Field label={tr('المهمة')}><TextInput value={form.title} autoFocus onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder={tr('مثال: عزل السطح')} /></Field>
+            <Field label={tr('المرحلة')}><PhaseButtons value={form.phase || null} onChange={(v) => setForm({ ...form, phase: v || '' })} /></Field>
+            <Field label={tr('الحالة')}><Segmented options={TASK_STATUSES} value={form.status} onChange={(v) => setForm({ ...form, status: v })} /></Field>
+            <Field label={tr('الميعاد المطلوب (اختياري)')}><TextInput type="date" value={form.due || ''} onChange={(e) => setForm({ ...form, due: e.target.value })} /></Field>
+          </div>
+        )}
+      </Modal>
+      <ConfirmDialog open={!!delId} danger title={tr('حذف المهمة')} confirmLabel={tr('حذف')} message={tr('هل تريد حذف المهمة دي؟')}
+        onCancel={() => setDelId(null)} onConfirm={() => { save(tasks.filter((x) => x.id !== delId), tr('تم حذف المهمة')); setDelId(null); }} />
+    </div>
+  );
+}
+
 // --- 8.12 المزامنة: شارة الحالة، شاشة الدخول، بطاقة الحساب ---
 const AUTH_ERRORS = {
   'auth/unauthorized-domain': 'هذا الموقع غير مضاف في Firebase ← Authentication ← Settings ← Authorized domains.',
@@ -3900,10 +4728,11 @@ function SyncBadge() {
 function GateScreen({ mode, slow, error, onSignIn, onLocal }) {
   const { t, lang } = useTheme();
   return (
-    <div dir={lang === 'en' ? 'ltr' : 'rtl'} lang={lang} className={cx(t.page, 'min-h-screen w-full flex items-center justify-center p-4 relative')} style={{ fontFamily: "'Cairo','Tajawal',system-ui,sans-serif" }}>
+    <div dir={lang === 'en' ? 'ltr' : 'rtl'} lang={lang} className={cx(t.page, 'min-h-screen w-full flex items-center justify-center p-4 relative isolate')} style={{ fontFamily: "'Cairo','Tajawal',system-ui,sans-serif" }}>
+      <PageBackdrop />
       <div className="absolute top-3 end-3"><LangToggle /></div>
       <div className={cx(t.card, 'w-full max-w-md p-6 space-y-4 text-center')}>
-        <div className={cx('mx-auto w-16 h-16 rounded-full flex items-center justify-center', t.inset)}><Building2 size={32} aria-hidden="true" /></div>
+        <div className="-mx-6 -mt-6 mb-2 rounded-t-2xl overflow-hidden flex justify-center pt-4" style={{ background: 'linear-gradient(135deg, #0f172a 0%, #172554 55%, #1e3a8a 100%)' }}><BuildingArt className="h-40 w-auto" /></div>
         <h1 className="text-2xl font-black">{tr("حسابات استكمال العمارة")}</h1>
         {mode === 'signin' ? (
           <>
@@ -3972,8 +4801,6 @@ function useFonts() {
     link.id = 'bl-fonts'; link.rel = 'stylesheet';
     link.href = 'https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@400;500;700;800;900&display=swap';
     document.head.appendChild(pre); document.head.appendChild(link);
-    document.documentElement.setAttribute('dir', 'rtl');
-    document.documentElement.setAttribute('lang', 'ar');
   }, []);
 }
 
@@ -3983,6 +4810,13 @@ export default function App() {
   const [lang, setLangState] = useState(() => { try { return window.localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'ar'; } catch (e) { return 'ar'; } });
   const setLang = useCallback((v) => { setLangState(v); try { window.localStorage.setItem(LANG_KEY, v); } catch (e) { /* تجاهل */ } }, []);
   setLanguage(lang);
+  // صورة الخلفية — تفضيل للجهاز
+  const [bgImage, setBgState] = useState(() => { try { return window.localStorage.getItem(BG_KEY) || null; } catch (e) { return null; } });
+  const setBgImage = useCallback((v) => {
+    try { if (v) window.localStorage.setItem(BG_KEY, v); else window.localStorage.removeItem(BG_KEY); } catch (e) { return false; }
+    setBgState(v || null);
+    return true;
+  }, []);
   const [boot] = useState(() => (typeof window === 'undefined' ? { data: createEmptyData(), mode: 'memory', error: null } : loadData()));
   const [data, setData] = useState(boot.data);
   const dataRef = useRef(boot.data);
@@ -4072,6 +4906,8 @@ export default function App() {
     hc,
     lang,
     setLang,
+    bgImage,
+    setBgImage,
     t: hc ? TOKENS.hc : TOKENS.normal,
     sizes: hc ? NUM_SIZES.hc : NUM_SIZES.normal,
     fmt: {
@@ -4080,7 +4916,7 @@ export default function App() {
       num: (v, d) => formatNumber(v, numerals, d ?? 3),
       date: (iso, o) => formatDate(iso, numerals, o),
     },
-  }), [hc, numerals, lang, setLang]);
+  }), [hc, numerals, lang, setLang, bgImage, setBgImage]);
   const t = theme.t;
 
   const go = useCallback((id) => { setPage(id); if (typeof window !== 'undefined') window.scrollTo({ top: 0 }); }, []);
@@ -4129,7 +4965,7 @@ export default function App() {
   };
   const deleteEntries = (ids, message) => mutate((d) => ({ ...d, entries: d.entries.filter((e) => !ids.includes(e.id)) }), message);
   const unlinkAndDelete = (id) => mutate((d) => ({ ...d, entries: d.entries.filter((e) => e.id !== id).map((e) => (e.linkedEntryId === id ? { ...e, linkedEntryId: null, notes: [e.notes, 'فُكّ ربطه بعد حذف القيد الأصلي'].filter(Boolean).join(' — ') } : e)) }), tr("تم الحذف وفك الربط"));
-  const updateSettings = (patch) => mutate((d) => ({ ...d, settings: { ...d.settings, ...patch } }), patch.baseline !== undefined ? tr("تم تعديل القيمة التأسيسية") : patch.project ? tr("تم حفظ بيانات المشروع") : patch.phaseBudgets ? tr("تم حفظ الميزانية") : null);
+  const updateSettings = (patch, msg) => mutate((d) => ({ ...d, settings: { ...d.settings, ...patch } }), patch.baseline !== undefined ? tr("تم تعديل القيمة التأسيسية") : patch.project ? tr("تم حفظ بيانات المشروع") : patch.phaseBudgets ? tr("تم حفظ الميزانية") : (msg || null));
   const clearDemo = () => mutate((d) => {
     const demoIds = new Set(d.entries.filter((e) => e.isDemo).map((e) => e.id));
     return {
@@ -4191,7 +5027,8 @@ export default function App() {
     <ThemeCtx.Provider value={theme}>
       <AppCtx.Provider value={appValue}>
         <style>{GLOBAL_CSS}</style>
-        <div key={lang} dir={lang === 'en' ? 'ltr' : 'rtl'} lang={lang} className={cx(t.page, 'min-h-screen w-full overflow-x-hidden print:hidden')} style={{ fontFamily: "'Cairo','Tajawal',system-ui,sans-serif" }}>
+        <div key={lang} dir={lang === 'en' ? 'ltr' : 'rtl'} lang={lang} className={cx(t.page, 'relative isolate min-h-screen w-full overflow-x-hidden print:hidden')} style={{ fontFamily: "'Cairo','Tajawal',system-ui,sans-serif" }}>
+          <PageBackdrop />
           {/* القائمة الجانبية — من 1024px */}
           <aside className={cx('hidden lg:flex fixed top-0 start-0 bottom-0 w-64 flex-col z-30 border-e', t.nav, t.navBorder)}>
             <div className="p-5">
@@ -4217,11 +5054,11 @@ export default function App() {
             {/* ترويسة الموبايل */}
             <header className={cx('lg:hidden sticky top-0 z-20 flex items-center justify-between gap-2 px-3 py-2 border-b', t.nav, t.navBorder)}>
               <div className="min-w-0">
-                <div className="font-black leading-tight flex items-center gap-2">{tr("حسابات العمارة")} <SyncBadge /></div>
+                <div className="font-black leading-tight flex flex-wrap items-center gap-x-2 gap-y-0.5"><span className="truncate">{tr("حسابات العمارة")}</span> <SyncBadge /></div>
                 <div className="text-xs truncate">{tr("صافي الاستكمال")}: <span className="font-bold tabular-nums">{theme.fmt.money(selectTotals(data.entries, data.settings).net)}</span></div>
               </div>
               <div className="flex items-center gap-1 shrink-0">
-              <LangToggle />
+              <LangToggle compact />
               <button type="button" onClick={() => updateSettings({ highContrast: !hc })} className={cx('min-h-11 min-w-11 px-3 rounded-xl flex items-center gap-1 font-bold text-sm shrink-0', t.navActive)} aria-label={hc ? tr("الوضع العادي") : tr("وضع الإضاءة العالية")}>
                 {hc ? <Moon size={18} /> : <Sun size={18} />}{hc ? tr("عادي") : tr("شمس")}
               </button>
