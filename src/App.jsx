@@ -1465,6 +1465,10 @@ function parseLine(rawText, ctx = {}) {
   if (!unit && priceNums.length && priceNums[0].perUnit && !priceNums[0].perUnit.endsWith('*')) unit = priceNums[0].perUnit;
   if (!unit && priceNums.length && priceNums[0].perUnit === 'ألف طوبة*') unit = 'ألف طوبة';
 
+  // "30,000 طوبة سعر الألف 2100" ← الكمية بالطوبة والسعر بالألف: نحوّل الكمية لآلاف (30 ألف طوبة)
+  if (priceNums.length && priceNums[0].perUnit === 'ألف طوبة*' && unit === 'طوبة' && quantity !== null) {
+    quantity = roundTo(quantity / 1000, 3); unit = 'ألف طوبة';
+  }
   if (priceNums.length) {
     unitPrice = toKurush(priceNums[0].value);
     if (quantity !== null) {
@@ -1796,6 +1800,7 @@ function buildTestFixture(kind) {
 const PARSER_TESTS = [
   { name: 'طوب أحمر بسعر الألف', input: '30 ألف طوب أحمر سعر الألف 2100', expect: { quantity: 30, unit: 'ألف طوبة', unitPrice: 2100, total: 63000, category: 'materials', phase: 'P3' } },
   { name: 'سعر الف من غير ال وأرقام عربية', input: '٣٠ الف طوبة سعر الف ٢١٠٠', expect: { quantity: 30, unit: 'ألف طوبة', unitPrice: 2100, total: 63000 } },
+  { name: 'كمية بالطوبة وسعر بالألف', input: '30,000 طوب احمر سعر الالف 2100', expect: { quantity: 30, unit: 'ألف طوبة', unitPrice: 2100, total: 63000 } },
   { name: 'لفة سلك بوصف طول', input: 'لفة سلك 50 متر بـ 500 جنيه نثريات', expect: { total: 500, category: 'misc', quantity: 1, unit: 'لفة', notes: '50 متر' } },
   { name: 'دفعة مصنعية بلوك', input: 'دفعة مصنعية بناء بلوك وأعمدة السور 15000 جنيه', expect: { total: 15000, category: 'labor', phase: 'P3' } },
   { name: 'أرقام عربية وشكاير', input: '١٠ شكاير أسمنت بـ ٢٦٠ الشكارة', expect: { quantity: 10, unit: 'شكارة', unitPrice: 260, total: 2600, category: 'materials', phase: null, phaseUncertain: true, phaseSuggestions: ['P3', 'P4'] } },
