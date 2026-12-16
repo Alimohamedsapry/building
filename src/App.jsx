@@ -3921,11 +3921,6 @@ function DashboardPage() {
         <StatCard icon={Layers} label={tr("القيمة التراكمية للعمارة")} k={totals.cumulative} hint={tr("التأسيسية + صافي الاستكمال")} />
       </div>
       <Card className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className={cx('text-sm font-bold', t.cardMuted)}>{tr("تكلفة الاستكمال لكل م²")}</div>
-          <div className={cx('text-2xl tabular-nums', t.bigNum)}>{formatMoneyApprox(totals.costPerM2, fmt.numerals)}</div>
-          <div className={cx('text-xs', t.cardMuted)}>{tr("الصافي ÷ مسطح الأدوار")} ({fmt.num(FLOORS_COUNT)} × {fmt.num(FLOOR_AREA_M2)} = {fmt.num(TOTAL_FLOOR_AREA_M2)} {tr("م²")})</div>
-        </div>
         <div className={cx('text-xs font-bold p-2 tabular-nums', t.inset)}>
           {fmt.money(totals.baseline)} + {fmt.money(totals.net)} = {fmt.money(totals.cumulative)}
           {' '}{totals.baseline + totals.net === totals.cumulative ? <CheckCircle2 size={14} className={cx('inline', t.okText)} aria-label={tr("المعادلة متطابقة")} /> : <XCircle size={14} className="inline text-red-700" />}
@@ -4831,7 +4826,6 @@ function PrintReport({ data: rawData, view }) {
           {[[tr("القيمة التأسيسية (الأرض + الهيكل)"), totals.baseline], [tr("إجمالي مصروفات الاستكمال"), totals.gross], [tr("المرتجعات والخصومات"), totals.reductions], [tr("صافي تكلفة الاستكمال"), totals.net], [tr("القيمة التراكمية للعمارة"), totals.cumulative]].map(([l, v]) => (
             <tr key={l}><td className="border border-black p-1 font-bold">{l}</td><td className="border border-black p-1">{m(v)}</td></tr>
           ))}
-          <tr><td className="border border-black p-1 font-bold">{tr("تكلفة الاستكمال لكل م²")} ({formatNumber(TOTAL_FLOOR_AREA_M2, n)} {tr("م²")})</td><td className="border border-black p-1">{formatMoneyApprox(totals.costPerM2, n)}</td></tr>
         </tbody>
       </table>
       {phases.filter((p) => p.count > 0).map((p) => {
@@ -5581,10 +5575,6 @@ function ProjectedPage() {
         <StatCard icon={Layers} label={tr('الإجمالي التراكمي')} k={totals.cumulative} hint={tr('التأسيسية + صافي الاستكمال')} />
       </div>
       <Card className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className={cx('text-sm font-bold', t.cardMuted)}>{tr('تكلفة الاستكمال لكل م²')}</div>
-          <div className={cx(sizes.sm, t.bigNum, 'tabular-nums')}>{formatMoneyApprox(totals.costPerM2, fmt.numerals)}</div>
-        </div>
         <div className="flex flex-wrap gap-2">
           <Btn icon={Printer} onClick={() => startPrint({ kind: 'projection', rate })}>{tr('طباعة')}</Btn>
           <Btn icon={Download} onClick={() => { downloadFile(`${tr('التكلفة-المتوقعة')}-${todayISO()}.csv`, buildProjectedCSV(data, rate), 'text/csv;charset=utf-8'); notify(tr('تم تصدير ملف CSV')); }}>{tr('تصدير CSV')}</Btn>
