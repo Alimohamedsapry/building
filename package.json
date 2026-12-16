@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build --base=./ --outDir docs --emptyOutDir"
+    "build": "vite build --base=./ --outDir docs --emptyOutDir && node scripts/finalize-sw.mjs docs"
   },
   "dependencies": {
     "lucide-react": "^1.92.0",

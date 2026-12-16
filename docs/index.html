@@ -1,5 +1,49 @@
-<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>حسابات استكمال العمارة</title>
-<meta name="claude:search" content="Arabic expense ledger app for finishing a residential building, with a smart text entry that parses Egyptian site language into entries. The user records materials, labor and petty expenses, returns and discounts, and sees totals, phase budgets and charts. Dark slate interface with amber buttons and a high-contrast sunlight mode.">
-  <script type="module" crossorigin src="./assets/index-BneSyuMr.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-B_t6nbRH.css">
-</head><body><div id="root"></div></body></html>
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>حسابات استكمال العمارة</title>
+  <meta name="claude:search" content="Arabic expense ledger app for finishing a residential building, with a smart text entry that parses Egyptian site language into entries. The user records materials, labor and petty expenses, returns and discounts, supplier payables and payments, site photos, work progress and a projected cost page. Dark slate interface with amber buttons and a high-contrast sunlight mode; installable PWA that works offline.">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="description" content="دفتر مصروفات استكمال العمارة">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="حسابات العمارة">
+  <script type="module" crossorigin src="./assets/index-B0ImZwNi.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-uNZNEi85.css">
+</head>
+<body style="background:#0f172a">
+  <div id="root"></div>
+  <script>
+    // تسجيل الـ Service Worker + إبلاغ التطبيق لما يكون فيه إصدار جديد مستني
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').then(function (reg) {
+          window.__swReg = reg;
+          var announce = function () { window.dispatchEvent(new CustomEvent('sw-update', { detail: reg })); };
+          if (reg.waiting && navigator.serviceWorker.controller) announce();
+          reg.addEventListener('updatefound', function () {
+            var nw = reg.installing;
+            if (!nw) return;
+            nw.addEventListener('statechange', function () {
+              if (nw.state === 'installed' && navigator.serviceWorker.controller) announce();
+            });
+          });
+          // يدوّر على تحديث كل ساعة والتطبيق مفتوح
+          setInterval(function () { reg.update().catch(function () {}); }, 3600000);
+        }).catch(function () {});
+        var reloading = false;
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          if (reloading || !window.__swUpdating) return;
+          reloading = true; location.reload();
+        });
+      });
+    }
+  </script>
+</body>
+</html>

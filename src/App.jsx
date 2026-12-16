@@ -34,7 +34,7 @@ import {
   Undo2, Check, X, AlertTriangle, Search, Filter, RotateCcw, Sun, Moon, Info,
   ChevronLeft, ChevronDown, ChevronUp, FlaskConical, Link2, Unlink, Calendar,
   User, Users, Building2, Wallet, TrendingDown, Calculator, Keyboard, FileText,
-  Database, CheckCircle2, XCircle, Plus, Scissors, Globe, Camera, Image as ImageIcon, ListChecks, Sparkles,
+  Database, CheckCircle2, XCircle, Plus, Scissors, Globe, MessageCircle, TrendingUp, Wifi, WifiOff, Smartphone, RefreshCw, Camera, Image as ImageIcon, ListChecks, Sparkles,
 } from 'lucide-react';
 import {
   ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip,
@@ -63,6 +63,7 @@ const AR_RE = /[؀-ۿ]/;
 const EN_PATTERNS = [
   [/^القيد (\d+): (.+)$/, (m) => `Entry ${m[1]}: ${tr(m[2])}`],
   [/^الطرف (\d+): (.+)$/, (m) => `Party ${m[1]}: ${tr(m[2])}`],
+  [/^الدفعة (\d+): (.+)$/, (m) => `Payment ${m[1]}: ${tr(m[2])}`],
   [/^نسخة الملف \((.+)\) أحدث من التطبيق \((.+)\)$/, (m) => `File version (${m[1]}) is newer than the app (${m[2]})`],
   [/^الكمية أكبر من كل الأرصدة المتاحة \(ينقص (\S+) (.+)\)$/, (m) => `The quantity exceeds all available balances (short by ${m[1]} ${tr(m[2])})`],
   [/^الكمية أكبر من رصيد هذا القيد \((\S+) (.+)\)$/, (m) => `The quantity exceeds this entry's balance (${m[1]} ${tr(m[2])})`],
@@ -91,6 +92,101 @@ function setLanguage(lang) {
 }
 
 const EN = {
+  "نص المبلغ": "Half",
+  "كاش": "Cash",
+  "تحويل": "Transfer",
+  "شيك": "Cheque",
+  "محفظة": "Wallet",
+  "مدفوع": "Paid",
+  "جزئي": "Partial",
+  "آجل": "On credit",
+  "استرداد نقدي": "Cash refund",
+  "رصيد عند المورد": "Credit with supplier",
+  "مستحق له": "We owe",
+  "مقدم عنده": "Advance with them",
+  "خالص": "Settled",
+  "المبلغ (ج.م)": "Amount (EGP)",
+  "تاريخ الدفع": "Payment date",
+  "حالة الدفع": "Payment status",
+  "المدفوع (ج.م)": "Paid (EGP)",
+  "المتبقي": "Remaining",
+  "طريقة الدفع": "Payment method",
+  "القيد بلا طرف بيتسجّل مدفوع بالكامل كاش": "An entry with no party is recorded as fully paid in cash",
+  "القيد مدفوع — الفلوس دي": "The entry was paid — this money is",
+  "القيد لسه مش مدفوع — المرتجع بيقلّل المستحق للطرف": "The entry isn't paid yet — the return reduces what we owe the party",
+  "قيد بلا طرف — بيتسجّل استرداد نقدي": "Entry with no party — recorded as a cash refund",
+  "الآجل والدفع الجزئي محتاجين طرف": "Credit and partial payment need a party",
+  "حدّد المبلغ المدفوع": "Set the paid amount",
+  "اختر: استرداد نقدي أو رصيد عند المورد": "Choose: cash refund or credit with supplier",
+  "المستحقات": "Payables",
+  "التكلفة المتوقعة": "Projected cost",
+  "المدفوع فعلياً": "Actually paid",
+  "مجموع الدفعات ناقص الاستردادات": "Payments minus refunds",
+  "المستحقات علينا": "Payables (we owe)",
+  "مقدمات عند الموردين": "Advances with suppliers",
+  "اضغط لكشف الحساب": "Tap for statements",
+  "الميكروفون متوقف لأن مفيش إنترنت (التعرّف على الصوت محتاج نت). الكتابة شغالة عادي والقيود بتتحفظ.": "The microphone is off because there's no internet (speech recognition needs it). Typing works normally and entries are saved.",
+  "كل حالات الدفع": "All payment statuses",
+  "تشمل القيود والأطراف والدفعات والإعدادات. احفظها على Google Drive أو واتساب بشكل دوري": "Includes entries, parties, payments and settings. Save it to Google Drive or WhatsApp regularly",
+  "ترحيل": "Migration",
+  "الحاج سيد": "Hajj Sayed",
+  "الحاج سيد عليه 1800": "Hajj Sayed owed 1800",
+  "معادلة المستحقات": "Payables equation",
+  "المقدمات": "Advances",
+  "فرق في المعادلة": "Equation mismatch",
+  "استرداد": "Refund",
+  "دفعة": "Payment",
+  "كشف حساب": "Statement",
+  "إجمالي التعامل": "Total dealings",
+  "المدفوع": "Paid",
+  "البيان": "Description",
+  "عليه": "Charged",
+  "له/مدفوع": "Paid/credited",
+  "سداد دفعة": "Record payment",
+  "تسجيل الدفعة": "Save payment",
+  "المستحق له": "Owed to them",
+  "لو مفيش مستحق، الدفعة بتتسجّل مقدم عنده": "If nothing is owed, the payment is recorded as an advance",
+  "الكل": "All",
+  "ملاحظة (اختياري)": "Note (optional)",
+  "الدفعة دي مش مربوطة بقيد — بتتخصم من رصيد الطرف": "This payment isn't tied to an entry — it reduces the party's balance",
+  "واتساب": "WhatsApp",
+  "طباعة": "Print",
+  "لا توجد حركات بعد": "No transactions yet",
+  "حذف الدفعة": "Delete payment",
+  "الرصيد الموجب = مستحق له، والسالب = مقدم عنده": "Positive balance = we owe them; negative = advance with them",
+  "هل تريد حذف الدفعة دي؟ الرصيد هيتغير.": "Delete this payment? The balance will change.",
+  "الموردين والمستحقات": "Suppliers & payables",
+  "رصيد كل طرف = قيوده − اللي اتدفعله": "Each party's balance = their entries − what was paid",
+  "لا توجد أطراف بعد": "No parties yet",
+  "الأطراف بتتضاف من بطاقة التأكيد لما تذكر اسم المورد أو المقاول.": "Parties are added from the confirmation card when you mention a supplier or contractor.",
+  "آخر حركة": "Last activity",
+  "السجل الكامل": "Full ledger",
+  "الإجمالي التراكمي": "Cumulative total",
+  "إعدادات الصفحة": "Page settings",
+  "التكلفة-المتوقعة": "projected-cost",
+  "تم": "Done",
+  "متصل": "Online",
+  "بدون نت": "Offline",
+  "تثبيت التطبيق": "Install app",
+  "تحديث متاح للتطبيق": "An app update is available",
+  "تحديث الآن": "Update now",
+  "لتثبيت التطبيق على iPhone: اضغط زر المشاركة ⎋ في Safari ثم «إضافة إلى الشاشة الرئيسية»": "To install on iPhone: tap the Share button ⎋ in Safari, then “Add to Home Screen”",
+  "عدّى أسبوع من آخر نسخة احتياطية — خد نسخة JSON واحفظها على Drive أو واتساب": "It's been a week since your last backup — save a JSON copy to Drive or WhatsApp",
+  "حفظ نسخة": "Save backup",
+  "بعدين": "Later",
+  "تم تسجيل الدفعة": "Payment recorded",
+  "تم حذف الدفعة": "Payment deleted",
+  "الميكروفون محتاج إنترنت — اكتب القيد": "The microphone needs internet — type the entry",
+  "حدّد الطرف": "Choose the party",
+  "المدفوع أكبر من الإجمالي": "Paid is more than the total",
+  "دفعة مقدمة": "Advance payment",
+  "سداد": "Settlement",
+  "payments يجب أن تكون قائمة": "payments must be a list",
+  "غير صالحة": "invalid",
+  "كل مصروف قديم يتسجل مدفوع بالكامل": "Every old expense is recorded as fully paid",
+  "دفعة مقدمة بلا مصروف — بتتخصم من حساب الطرف": "Advance with no expense — deducted from the party's account",
+  "سداد مستحقات لطرف": "Settling a party's payables",
+  "مستحق لكم": "Owed to you",
   "تقدم الأعمال": "Work progress",
   "صور الموقع": "Site photos",
   "فتح": "Open",
@@ -660,7 +756,7 @@ const FIREBASE_CONFIG = {
   messagingSenderId: '756591541157',
   appId: '1:756591541157:web:1cca3ce2effdefe755c64c',
 };
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2; // 2: الدفعات (payments)
 
 /* بيانات المشروع الافتراضية — كل مستخدم يعدّلها من الإعدادات ← بيانات المشروع (تُحفظ في settings.project) */
 const DEFAULT_PROJECT = {
@@ -1234,6 +1330,7 @@ function parseLine(rawText, ctx = {}) {
   const folded = foldArabic(norm);
   let tokens = mergeNumberWords(tokenize(norm));
   tokens.forEach((t, i) => { t.i = i; t.used = false; });
+  const pay = parsePaymentTokens(tokens); // 3.1 — قبل الطرف والأرقام
   const flags = {};
   const suggestions = {};
   const notes = [];
@@ -1308,7 +1405,7 @@ function parseLine(rawText, ctx = {}) {
   const nums = [];
   let leadUnit = null; // وحدة قبل الرقم: "نقلة رمل" / "لفة سلك"
   tokens.forEach((t, i) => {
-    if (t.kind === 'num') {
+    if (t.kind === 'num' && !t.payAmount) {
       const next = tokens[i + 1]; const prev = tokens[i - 1]; const prev2 = tokens[i - 2];
       const n = { tok: t, value: t.value, i, role: 'money', unit: null, byPrefix: false };
       if (next && next.kind === 'kbrick') {
@@ -1438,8 +1535,71 @@ function parseLine(rawText, ctx = {}) {
     flags, suggestions, amountAlt, link: null,
   };
 
-  if (type !== 'expense') resolveReduction(draft, entries);
+  // --- الدفع (3.1) ---
+  if (type === 'expense' && (pay.mode === 'advance' || pay.mode === 'settle')) {
+    // دفعة فقط بلا مصروف
+    const amount = moneyNums.length ? toKurush(moneyNums[0].value) : (nums.length ? toKurush(nums[0].value) : null);
+    Object.assign(draft, { type: 'payment', payKind: pay.mode, total: amount, item: '', quantity: null, unit: '', unitPrice: null, phase: null, method: 'cash', amountAlt: null, notes: '' });
+    draft.flags = {};
+    if (flags.party) draft.flags.party = flags.party;
+    if (!amount) draft.flags.total = 'المبلغ غير مذكور';
+    if (!partyName) draft.flags.party = 'حدّد الطرف';
+    draft.suggestions = {};
+    return draft;
+  }
+  if (type === 'expense') {
+    draft.method = 'cash';
+    if (pay.mode === 'credit') { draft.payStatus = 'credit'; draft.paid = 0; }
+    else if (pay.mode === 'partial') { draft.payStatus = 'partial'; draft.paid = toKurush(pay.paidValue); }
+    else { draft.payStatus = 'paid'; draft.paid = total; }
+    if (draft.payStatus !== 'paid' && !partyName) flags.payment = 'الآجل والدفع الجزئي محتاجين طرف';
+  }
+  if (type !== 'expense') { draft.refundMode = null; resolveReduction(draft, entries); }
   return draft;
+}
+
+// =============================================================================
+// 3.1 محلّل الدفع — آجل / دفع جزئي / دفعة مقدمة / سداد
+// =============================================================================
+/* يعلّم كلمات الدفع كمستخدمة، ويشيل رقم "المدفوع" من حسابات الإجمالي.
+ * mode: null = مصروف عادي مدفوع بالكامل، 'credit' = آجل، 'partial' = دفع جزئي (paidValue)،
+ *       'advance' = دفعة مقدمة (دفعة بلا مصروف)، 'settle' = سداد لطرف موجود.
+ * "دفعة مصنعية…" تفضل مصروف عمالة مدفوع — "دفعة" وحدها لا تعني دفعة مقدمة. */
+const CREDIT_WORDS = ['اجل', 'بالاجل', 'شكك', 'بالشكك'];
+const NOT_PAID_WORDS = ['مدفعتش', 'مادفعتش', 'مدفعناش', 'مادفعناش', 'مدفوعش', 'مدفعش'];
+const PAID_VERBS = ['دفعت', 'دفعنا', 'دافع', 'دافعين', 'مدفوع', 'دفعتله', 'دفعناله', 'ادفعت'];
+const PAID_FROM = ['منهم', 'منها', 'منه', 'منهما'];
+const TOOK_WORDS = ['واخد', 'واخدين'];
+const ADVANCE_WORDS = ['عربون', 'مقدم', 'كمقدم', 'مقدما'];
+const SETTLE_WORDS = ['سددت', 'سددنا', 'سداد', 'سدد', 'سددناله', 'سددتله'];
+function parsePaymentTokens(tokens) {
+  let mode = null; let paidValue = null;
+  const nextNum = (i) => {
+    for (let j = i + 1; j < Math.min(tokens.length, i + 4); j += 1) { if (tokens[j].kind === 'num') return tokens[j]; }
+    return null;
+  };
+  tokens.forEach((t, i) => {
+    if (t.kind !== 'word' || t.used) return;
+    const k = t.key; const n1 = tokens[i + 1];
+    if (CREDIT_WORDS.includes(k)) { mode = 'credit'; t.used = true; return; }
+    if ((k === 'علي' || k === 'ع') && n1 && n1.kind === 'word' && ['الحساب', 'حساب', 'النوته', 'الدفتر'].includes(n1.key)) { mode = 'credit'; t.used = true; n1.used = true; return; }
+    if (NOT_PAID_WORDS.includes(k)) { mode = 'credit'; t.used = true; if (tokens[i - 1] && ['لسه', 'لسا', 'لسة'].includes(tokens[i - 1].key)) tokens[i - 1].used = true; return; }
+    if (k === 'مش' && n1 && n1.key === 'مدفوع') { mode = 'credit'; t.used = true; n1.used = true; return; }
+    if ((PAID_VERBS.includes(k) && n1 && PAID_FROM.includes(n1.key)) || TOOK_WORDS.includes(k)) {
+      const num = nextNum(i);
+      if (num) {
+        mode = 'partial'; paidValue = num.value; t.used = true; num.used = true; num.payAmount = true;
+        if (n1 && PAID_FROM.includes(n1.key)) n1.used = true;
+        const after = tokens[num.i + 1];
+        if (after && after.kind === 'word' && isCurrency(after.key)) after.used = true;
+      }
+      return;
+    }
+    if (k === 'دفعه' && n1 && ['مقدمه', 'مقدم'].includes(n1.key)) { mode = 'advance'; t.used = true; n1.used = true; return; }
+    if (ADVANCE_WORDS.includes(k)) { if (mode !== 'settle') mode = 'advance'; t.used = true; return; }
+    if (SETTLE_WORDS.includes(k)) { mode = 'settle'; t.used = true; }
+  });
+  return { mode, paidValue };
 }
 
 // --- المرتجعات والخصومات: حساب الرصيد القابل للإرجاع لكل قيد ---
@@ -1578,7 +1738,15 @@ function parseText(text, ctx) {
 // هل يمكن اعتماد المسودة؟ (ممنوع الاعتماد بحقول ناقصة)
 function draftBlockers(draft) {
   const b = [];
+  if (draft.type === 'payment') {
+    if (!draft.total || draft.total <= 0) b.push('حدّد المبلغ');
+    if (!draft.partyId && !(draft.partyName && draft.createParty)) b.push('حدّد الطرف');
+    return b;
+  }
   if (draft.type === 'expense') {
+    const hasParty = draft.partyId || (draft.partyName && draft.createParty);
+    if (draft.payStatus && draft.payStatus !== 'paid' && !hasParty) b.push('الآجل والدفع الجزئي محتاجين طرف');
+    if (draft.payStatus === 'partial' && draft.total && (draft.paid || 0) > draft.total) b.push('المدفوع أكبر من الإجمالي');
     if (draft.total === null || draft.total === undefined || draft.total <= 0) b.push('حدّد المبلغ');
     if (!draft.item) b.push('اكتب الصنف');
     if (draft.flags.quantity) b.push('حدّد الكمية');
@@ -1608,6 +1776,12 @@ function buildTestFixture(kind) {
   if (kind.includes('bricks')) {
     add('20 ألف طوب بـ 2000 الألف', '2026-11-01', 1);
     add('30 ألف طوب بـ 2100 الألف', '2026-11-20', 2);
+  }
+  if (kind.startsWith('sayed')) {
+    parties.push({ id: 'fxp_sayed', name: 'الحاج سيد', kind: 'supplier', phone: '' });
+    if (kind === 'sayed-credit') {
+      entries.push({ id: 'fx_s1', createdAt: 1, date: '2026-12-01', rawText: '', item: 'رمل', quantity: 1, unit: 'نقلة', unitPrice: 180000, total: 180000, category: 'materials', phase: 'P3', type: 'expense', partyId: 'fxp_sayed' });
+    }
   }
   if (kind.includes('cement')) {
     add('20 شكارة أسمنت بـ 250 الشكارة', '2026-11-05', 3);
@@ -1669,8 +1843,84 @@ function runParserTestsInner() {
     if ('alternativesInclude' in ex) chk('alternativesInclude', true, Boolean(d.link && d.link.candidates.some((c) => c.entryId === ex.alternativesInclude)));
     if ('overflow' in ex) chk('overflow', ex.overflow, Boolean(d.link && d.link.overflow));
     if ('split' in ex) chk('split', ex.split, d.link && d.link.split ? d.link.split.map((s) => ({ entryId: s.entryId, quantity: s.quantity })) : null);
+    if ('payKind' in ex) chk('payKind', ex.payKind, d.payKind || null);
+    if ('paid' in ex) chk('paid', ex.paid, d.paid === undefined || d.paid === null ? null : fromKurush(d.paid));
+    if ('remaining' in ex) chk('remaining', ex.remaining, d.total === null || d.paid === undefined ? null : fromKurush(d.total - d.paid));
+    if ('balance' in ex) {
+      const res = draftToEntries({ ...d, createParty: true }, { ...fx, payments: fx.payments || [] });
+      const all = { entries: [...fx.entries, ...res.entries], parties: res.newParty ? [...fx.parties, res.newParty] : fx.parties, payments: [...(fx.payments || []), ...res.payments], settings: defaultSettings() };
+      const party = all.parties.find((x) => x.name === ex.balance.party);
+      const row = party && selectPartyBalances(all).find((r) => r.partyId === party.id);
+      chk(`رصيد ${ex.balance.party}`, ex.balance.value, row ? fromKurush(row.balance) : null);
+    }
     if ('splitTotal' in ex) chk('splitTotal', ex.splitTotal, d.link && d.link.split ? fromKurush(d.link.split.reduce((s, x) => s + x.value, 0)) : null);
     return { ...tc, pass: checks.every((c) => c.pass), checks, draft: d };
+  });
+}
+
+// اختبارات الدفع (المرحلة الثانية) — تُضاف لنفس لوحة اختبار المحلل
+PARSER_TESTS.push(
+  { name: 'آجل على الحساب', input: 'نقلة رمل 1800 على الحساب من الحاج سيد', fixture: 'sayed', expect: { type: 'expense', total: 1800, paid: 0, balance: { party: 'الحاج سيد', value: 1800 } } },
+  { name: 'دفع جزئي', input: '20 ألف طوب بـ 2100 الألف دفعت منهم 30000', expect: { type: 'expense', total: 42000, paid: 30000, remaining: 12000 } },
+  { name: 'دفعة مقدمة لمقاول', input: 'دفعة مقدمة للمعلم حسن مقاول المحارة 10000', expect: { type: 'payment', payKind: 'advance', total: 10000, partyName: 'المعلم حسن', balance: { party: 'المعلم حسن', value: -10000 } } },
+  { name: 'سداد لطرف', input: 'سددت للحاج سيد 1800', fixture: 'sayed-credit', expect: { type: 'payment', payKind: 'settle', total: 1800, balance: { party: 'الحاج سيد', value: 0 } } },
+  { name: 'دفعة مصنعية تفضل مصروف', input: 'دفعة مصنعية بناء بلوك وأعمدة السور 15000 جنيه', expect: { type: 'expense', category: 'labor', total: 15000, paid: 15000 } },
+);
+
+/* اختبارات الترحيل: نسخة 1 ← 2 */
+const MIGRATION_TESTS = [
+  {
+    name: 'كل مصروف قديم يتسجل مدفوع بالكامل',
+    input: {
+      schemaVersion: 1,
+      parties: [{ id: 'p1', name: 'مصنع الطوب', kind: 'supplier' }],
+      entries: [
+        { id: 'a', type: 'expense', date: '2026-11-01', createdAt: 1, item: 'طوب', total: 4200000, unitPrice: 210000, quantity: 20, unit: 'ألف طوبة', category: 'materials', phase: 'P3', partyId: 'p1' },
+        { id: 'b', type: 'expense', date: '2026-11-02', createdAt: 2, item: 'شاي', total: 5000, unitPrice: 5000, quantity: 1, unit: '', category: 'misc', phase: null, partyId: null },
+        { id: 'c', type: 'return', date: '2026-11-03', createdAt: 3, item: 'طوب', total: 420000, unitPrice: 210000, quantity: 2, unit: 'ألف طوبة', category: 'materials', phase: 'P3', partyId: 'p1', linkedEntryId: 'a' },
+      ],
+      settings: { baseline: DEFAULT_BASELINE },
+    },
+  },
+];
+function runMigrationTests() {
+  return MIGRATION_TESTS.map((tc) => {
+    const checks = [];
+    const chk = (field, expected, actual) => checks.push({ field, expected, actual, pass: JSON.stringify(expected) === JSON.stringify(actual) });
+    try {
+      const d = migrate(tc.input);
+      const again = migrate(d);
+      const totals = selectTotals(d.entries, d.settings);
+      const pay = selectPayables(d);
+      chk('schemaVersion', SCHEMA_VERSION, d.schemaVersion);
+      chk('دفعات المصروفات', tc.input.entries.filter((e) => e.type === 'expense').length, d.payments.filter((p) => p.kind === 'payment').length);
+      chk('المدفوع = الصافي', fromKurush(totals.net), fromKurush(pay.paid));
+      chk('المستحقات', 0, pay.payables);
+      chk('المقدمات', 0, pay.advances);
+      chk('القيود سليمة', tc.input.entries.map((e) => [e.id, e.total]), d.entries.map((e) => [e.id, e.total]));
+      chk('الترحيل مرة تانية لا يكرر', d.payments.length, again.payments.length);
+    } catch (err) {
+      chk('استثناء', '—', String(err && err.message));
+    }
+    return { ...tc, pass: checks.every((c) => c.pass), checks };
+  });
+}
+
+/* اختبارات التكلفة المتوقعة */
+const PROJECTION_TESTS = [
+  { name: '2100 بنسبة 30', entry: { type: 'expense', quantity: 30, unit: 'ألف طوبة', unitPrice: 210000, total: 6300000 }, rate: 30, expect: { unitPrice: 2730, total: 81900 } },
+  { name: '2100 بنسبة 20', entry: { type: 'expense', quantity: 30, unit: 'ألف طوبة', unitPrice: 210000, total: 6300000 }, rate: 20, expect: { unitPrice: 2520, total: 75600 } },
+  { name: '500 مقطوعية بنسبة 30', entry: { type: 'expense', quantity: 1, unit: 'لفة', unitPrice: null, total: 50000 }, rate: 30, expect: { total: 650 } },
+  { name: 'النسبة 0 = الأصل', entry: { type: 'expense', quantity: 3, unit: 'شكارة', unitPrice: 33333, total: 100000 }, rate: 0, expect: { unitPrice: 333.33, total: 1000 } },
+];
+function runProjectionTests() {
+  return PROJECTION_TESTS.map((tc) => {
+    const p = projectEntry(tc.entry, tc.rate);
+    const checks = [];
+    if ('unitPrice' in tc.expect) checks.push({ field: 'unitPrice', expected: tc.expect.unitPrice, actual: fromKurush(p.unitPrice) });
+    checks.push({ field: 'total', expected: tc.expect.total, actual: fromKurush(p.total) });
+    checks.forEach((c) => { c.pass = c.expected === c.actual; });
+    return { ...tc, pass: checks.every((c) => c.pass), checks };
   });
 }
 
@@ -1686,10 +1936,12 @@ function defaultSettings() {
     highContrast: false,
     project: JSON.parse(JSON.stringify(DEFAULT_PROJECT)),
     tasks: [],
+    projectionRate: 30, // التكلفة المتوقعة — تؤثر على صفحتها فقط
+    lastBackupAt: 0,
   };
 }
 function createEmptyData() {
-  return { schemaVersion: SCHEMA_VERSION, entries: [], parties: [], settings: defaultSettings() };
+  return { schemaVersion: SCHEMA_VERSION, entries: [], parties: [], payments: [], settings: defaultSettings() };
 }
 
 /* الترحيل: كل نسخة قديمة تُرفع خطوة بخطوة حتى SCHEMA_VERSION.
@@ -1698,14 +1950,32 @@ function createEmptyData() {
 function migrate(input) {
   const d = input && typeof input === 'object' ? JSON.parse(JSON.stringify(input)) : createEmptyData();
   if (!d.schemaVersion) d.schemaVersion = 1;
-  // if (d.schemaVersion === 1) { d = migrateV1toV2(d); }   ← مكان خطوات المرحلة الثانية
   d.entries = Array.isArray(d.entries) ? d.entries : [];
   d.parties = Array.isArray(d.parties) ? d.parties : [];
+  d.payments = Array.isArray(d.payments) ? d.payments : [];
+  if (d.schemaVersion === 1) {
+    /* 1 ← 2: القيود القديمة تُعتبر مدفوعة بالكامل ومسوّاة:
+     * دفعة لكل مصروف بقيمته، واسترداد نقدي لكل مرتجع/خصم، فكل الأرصدة صفر.
+     * المعرّفات ثابتة (pm_m_/rf_m_) عشان الترحيل من جهازين ميكررش الدفعات. */
+    const have = new Set(d.payments.map((x) => x.id));
+    const byId = new Map(d.entries.map((e) => [e.id, e]));
+    d.entries.forEach((e) => {
+      if (!e || !e.id) return;
+      const isExp = e.type === 'expense';
+      const id = `${isExp ? 'pm_m_' : 'rf_m_'}${e.id}`;
+      if (have.has(id)) return;
+      d.payments.push({ id, partyId: entryPartyId(e, byId), date: e.date, createdAt: e.createdAt || 0, amount: Math.round(Number(e.total) || 0), method: 'cash', entryId: e.id, kind: isExp ? 'payment' : 'refund', note: '', isDemo: !!e.isDemo });
+    });
+    d.schemaVersion = 2;
+  }
   const def = defaultSettings();
   d.settings = { ...def, ...(d.settings || {}) };
   d.settings.phaseBudgets = { ...def.phaseBudgets, ...((d.settings && d.settings.phaseBudgets) || {}) };
   d.settings.project = { ...def.project, ...((d.settings && d.settings.project) || {}) };
   if (!Array.isArray(d.settings.tasks)) d.settings.tasks = [];
+  delete d.settings.schemaVersion;
+  if (!Number.isFinite(Number(d.settings.projectionRate))) d.settings.projectionRate = 30;
+  d.payments = d.payments.filter((x) => x && x.id).map((x) => ({ partyId: null, entryId: null, method: 'cash', kind: 'payment', note: '', isDemo: false, createdAt: 0, ...x, amount: Math.round(Number(x.amount) || 0) }));
   if (!Number.isInteger(d.settings.baseline)) d.settings.baseline = Math.round(Number(d.settings.baseline) || DEFAULT_BASELINE);
   d.entries = d.entries.map((e) => ({
     notes: '', partyId: null, linkedEntryId: null, phase: null, isDemo: false, ...e,
@@ -1723,6 +1993,7 @@ function validateData(d) {
   else if (d.schemaVersion > SCHEMA_VERSION) errors.push(`نسخة الملف (${d.schemaVersion}) أحدث من التطبيق (${SCHEMA_VERSION})`);
   if (!Array.isArray(d.entries)) errors.push('entries يجب أن تكون قائمة');
   if (!Array.isArray(d.parties)) errors.push('parties يجب أن تكون قائمة');
+  if (d.payments !== undefined && !Array.isArray(d.payments)) errors.push('payments يجب أن تكون قائمة');
   if (d.settings && typeof d.settings !== 'object') errors.push('settings غير صالحة');
   if (errors.length) return { ok: false, errors };
   const ids = new Set();
@@ -1743,6 +2014,9 @@ function validateData(d) {
   });
   d.parties.forEach((p, i) => {
     if (!p || !p.id || !p.name) errors.push(`الطرف ${i + 1}: بيانات ناقصة`);
+  });
+  (d.payments || []).forEach((p, i) => {
+    if (!p || !p.id || !Number.isInteger(p.amount) || p.amount < 0 || !['payment', 'refund'].includes(p.kind) || !/^\d{4}-\d{2}-\d{2}$/.test(p.date || '')) errors.push(`الدفعة ${i + 1}: غير صالحة`);
   });
   return { ok: errors.length === 0, errors: errors.slice(0, 12) };
 }
@@ -1820,11 +2094,21 @@ function buildDemoData() {
   add('دفعة مصنعية محارة خارجية 12000 جنيه', '2026-12-06', { partyId: 'demo_p_block' });
   add('اكرامية للعمال مية وخمسين', '2026-12-07');
   add('حجر هاشمي 25 م² بـ 450 المتر', '2026-12-10');
-  return { entries, parties };
+  // الدفعات التجريبية: الكل مدفوع، ما عدا رمل الحاج سيد (آجل) وفاتورة الطوب التانية (جزئي)
+  const payments = [];
+  entries.forEach((e) => {
+    if (e.type !== 'expense') return;
+    let amount = e.total;
+    if (e.id === 'demo_e7') { e.partyId = 'demo_p_sand'; amount = 0; }
+    if (e.id === 'demo_e8') amount = 5000000;
+    if (amount > 0) payments.push({ id: `demo_pm_${e.id}`, partyId: e.partyId || null, date: e.date, createdAt: e.createdAt, amount, method: e.partyId ? 'transfer' : 'cash', entryId: e.id, kind: 'payment', note: '', isDemo: true });
+  });
+  payments.push({ id: 'demo_pm_adv', partyId: 'demo_p_block', date: '2026-12-12', createdAt: Date.parse('2026-12-12T09:00:00'), amount: 500000, method: 'cash', entryId: null, kind: 'payment', note: 'دفعة مقدمة', isDemo: true });
+  return { entries, parties, payments };
 }
 function withDemo(data) {
   const demo = buildDemoData();
-  return { ...data, entries: [...demo.entries, ...data.entries], parties: [...demo.parties, ...data.parties] };
+  return { ...data, entries: [...demo.entries, ...data.entries], parties: [...demo.parties, ...data.parties], payments: [...demo.payments, ...(data.payments || [])] };
 }
 
 // --- المزامنة السحابية (Firebase) ---
@@ -1876,6 +2160,7 @@ async function writeCloudDiff(uid, prev, next) {
   };
   diff('entries', prev.entries, next.entries);
   diff('parties', prev.parties, next.parties);
+  diff('payments', prev.payments || [], next.payments || []);
   if (JSON.stringify(prev.settings) !== JSON.stringify(next.settings)) ops.push(['set', `users/${uid}/meta/settings`, { ...next.settings, schemaVersion: SCHEMA_VERSION }]);
   for (let i = 0; i < ops.length; i += 450) {
     const batch = writeBatch(fb.db);
@@ -1890,10 +2175,10 @@ async function writeCloudDiff(uid, prev, next) {
 // يشترك في بيانات المستخدم ويستدعي onData عند كل تغيير (من أي جهاز)
 function subscribeCloud(uid, onData, onStatus) {
   const fb = getFirebase();
-  const state = { entries: null, parties: null, settings: undefined, pending: {}, fromCache: {} };
+  const state = { entries: null, parties: null, payments: null, settings: undefined, pending: {}, fromCache: {} };
   const emit = () => {
-    if (state.entries === null || state.parties === null || state.settings === undefined) return;
-    onData({ entries: state.entries, parties: state.parties, settings: state.settings });
+    if (state.entries === null || state.parties === null || state.payments === null || state.settings === undefined) return;
+    onData({ entries: state.entries, parties: state.parties, payments: state.payments, settings: state.settings });
     onStatus({
       pending: Object.values(state.pending).some(Boolean),
       fromCache: Object.values(state.fromCache).some(Boolean),
@@ -1904,7 +2189,8 @@ function subscribeCloud(uid, onData, onStatus) {
   const u1 = onSnapshot(collection(fb.db, `users/${uid}/entries`), opts, (s) => { state.entries = s.docs.map((d) => d.data()); state.pending.e = s.metadata.hasPendingWrites; state.fromCache.e = s.metadata.fromCache; emit(); }, err);
   const u2 = onSnapshot(collection(fb.db, `users/${uid}/parties`), opts, (s) => { state.parties = s.docs.map((d) => d.data()); state.pending.p = s.metadata.hasPendingWrites; state.fromCache.p = s.metadata.fromCache; emit(); }, err);
   const u3 = onSnapshot(doc(fb.db, `users/${uid}/meta/settings`), opts, (s) => { state.settings = s.exists() ? s.data() : null; state.pending.s = s.metadata.hasPendingWrites; state.fromCache.s = s.metadata.fromCache; emit(); }, err);
-  return () => { u1(); u2(); u3(); };
+  const u4 = onSnapshot(collection(fb.db, `users/${uid}/payments`), opts, (s) => { state.payments = s.docs.map((d) => d.data()); state.pending.m = s.metadata.hasPendingWrites; state.fromCache.m = s.metadata.fromCache; emit(); }, err);
+  return () => { u1(); u2(); u3(); u4(); };
 }
 
 // =============================================================================
@@ -2090,6 +2376,15 @@ function draftToEntries(draft, data) {
     newParty = { id: uid('p'), name: draft.partyName.trim(), kind: draft.newPartyKind || (draft.category === 'labor' ? 'contractor' : 'supplier'), phone: '', isDemo: false };
     partyId = newParty.id;
   }
+  const payments = [];
+  if (draft.type === 'payment') {
+    // دفعة مقدمة أو سداد — بلا قيد مصروف
+    const errors = [];
+    if (!partyId) errors.push('حدّد الطرف');
+    if (!(draft.total > 0)) errors.push('حدّد المبلغ');
+    payments.push({ id: uid('pm'), partyId, date: draft.date || todayISO(), createdAt: now, amount: Math.round(draft.total || 0), method: draft.method || 'cash', entryId: null, kind: 'payment', note: draft.payKind === 'advance' ? 'دفعة مقدمة' : 'سداد', isDemo: false });
+    return { entries: [], payments, newParty, errors };
+  }
   const base = {
     createdAt: now, date: draft.date || todayISO(), rawText: draft.rawText || '', item: (draft.item || '').trim(),
     category: draft.category, phase: draft.phase || null, partyId, notes: draft.notes || '', isDemo: false,
@@ -2105,6 +2400,12 @@ function draftToEntries(draft, data) {
     if (instant > 0) {
       out.push({ ...base, id: uid('e'), createdAt: now + 1, type: 'discount', linkedEntryId: exp.id, quantity: null, unit: '', unitPrice: null, total: instant, rawText: `خصم فوري على: ${draft.rawText || exp.item}`, notes: 'خصم فوري' });
     }
+    // الدفع: بلا طرف = مدفوع بالكامل كاش دايماً؛ مع طرف حسب الحالة (مدفوع / جزئي / آجل)
+    const due = exp.total - Math.max(0, instant);
+    let paid = due;
+    if (partyId && draft.payStatus === 'credit') paid = 0;
+    else if (partyId && draft.payStatus === 'partial') paid = Math.min(Math.max(0, Math.round(draft.paid || 0)), due);
+    if (paid > 0) payments.push({ id: uid('pm'), partyId, date: base.date, createdAt: now, amount: paid, method: partyId ? (draft.method || 'cash') : 'cash', entryId: exp.id, kind: 'payment', note: '', isDemo: false });
   } else if (draft.useSplit && draft.link && draft.link.split) {
     draft.link.split.forEach((s, idx) => {
       const linked = data.entries.find((e) => e.id === s.entryId);
@@ -2120,6 +2421,15 @@ function draftToEntries(draft, data) {
       item: base.item || linked?.item || '',
     });
   }
+  // المرتجع/الخصم: استرداد نقدي (دفعة refund) أو رصيد عند المورد
+  if (draft.type !== 'expense') {
+    const byId = new Map(data.entries.map((e) => [e.id, e]));
+    out.forEach((e) => {
+      const linkedParty = entryPartyId(e, byId);
+      const mode = draft.refundMode || (linkedParty ? 'credit' : 'cash');
+      if (mode === 'cash' && e.total > 0) payments.push({ id: uid('rf'), partyId: linkedParty, date: e.date, createdAt: now, amount: e.total, method: draft.method || 'cash', entryId: e.id, kind: 'refund', note: '', isDemo: false });
+    });
+  }
   // تحقّق نهائي من قواعد الرصيد قبل الكتابة
   const errors = [];
   let pool = data.entries;
@@ -2127,7 +2437,7 @@ function draftToEntries(draft, data) {
     errors.push(...validateReduction(pool, e));
     pool = [...pool, e];
   });
-  return { entries: out, newParty, errors };
+  return { entries: out, payments, newParty, errors };
 }
 
 // يتحقق من سلامة كل البيانات (يُستخدم في لوحة الاختبار كفحص إضافي)
@@ -2142,6 +2452,143 @@ function selectIntegrity(data) {
     allInteger: data.entries.every((e) => Number.isInteger(e.total)),
   };
 }
+
+// =============================================================================
+// 6.1 selectors المستحقات والتكلفة المتوقعة
+// =============================================================================
+const PAY_METHODS = [
+  { id: 'cash', get label() { return tr('كاش'); } },
+  { id: 'transfer', get label() { return tr('تحويل'); } },
+  { id: 'cheque', get label() { return tr('شيك'); } },
+  { id: 'wallet', get label() { return tr('محفظة'); } },
+];
+const PAY_STATUSES = [
+  { id: 'paid', get label() { return tr('مدفوع'); } },
+  { id: 'partial', get label() { return tr('جزئي'); } },
+  { id: 'credit', get label() { return tr('آجل'); } },
+];
+const REFUND_MODES = [
+  { id: 'cash', get label() { return tr('استرداد نقدي'); } },
+  { id: 'credit', get label() { return tr('رصيد عند المورد'); } },
+];
+const PAY_METHOD_LABEL = new Proxy({}, { get: (_, k) => PAY_METHODS.find((m) => m.id === k)?.label });
+const signedPayment = (p) => (p.kind === 'refund' ? -p.amount : p.amount);
+
+// الطرف الفعلي للقيد: طرفه، أو طرف القيد المرتبط (للمرتجع/الخصم)
+function entryPartyId(e, byId) {
+  if (e.partyId) return e.partyId;
+  if (e.linkedEntryId && byId) { const l = byId.get(e.linkedEntryId); if (l) return l.partyId || null; }
+  return null;
+}
+
+// طرف الدفعة: لو مربوطة بقيد موجود ناخد طرف القيد (عشان تعديل طرف القيد يمشي على دفعاته)
+function paymentPartyId(p, byId) {
+  if (p.entryId && byId.has(p.entryId)) return entryPartyId(byId.get(p.entryId), byId);
+  return p.partyId || null;
+}
+
+// المدفوع على قيد معيّن (دفعات − استردادات مربوطة بيه)
+function paidForEntry(payments, entryId) {
+  return sumKurush(payments.filter((p) => p.entryId === entryId), signedPayment);
+}
+
+// حالة الدفع للمصروف: paid / partial / credit — المرتجعات والخصومات بتقلل المطلوب
+function entryPayStatus(e, data) {
+  if (e.type !== 'expense') return null;
+  const reds = data.entries.filter((x) => x.linkedEntryId === e.id);
+  const due = e.total - sumKurush(reds, (x) => x.total);
+  const paid = paidForEntry(data.payments || [], e.id) + sumKurush((data.payments || []).filter((p) => reds.some((r) => r.id === p.entryId)), signedPayment);
+  if (paid <= 0 && due > 0) return 'credit';
+  if (paid < due) return 'partial';
+  return 'paid';
+}
+
+/* رصيد كل طرف = صافي قيوده − صافي دفعاته. موجب = مستحق له، سالب = مقدم عنده.
+ * المفتاح null = بدون طرف (المفروض يفضل صفر لأنه بيتدفع كاش دايماً). */
+function selectPartyBalances(data) {
+  const byId = new Map(data.entries.map((e) => [e.id, e]));
+  const rows = new Map();
+  const row = (pid) => {
+    const k = pid || null;
+    if (!rows.has(k)) rows.set(k, { partyId: k, net: 0, gross: 0, paid: 0, lastDate: '' });
+    return rows.get(k);
+  };
+  data.entries.forEach((e) => {
+    const r = row(entryPartyId(e, byId));
+    r.net += signedTotal(e);
+    if (e.type === 'expense') r.gross += e.total;
+    if (e.date > r.lastDate) r.lastDate = e.date;
+  });
+  (data.payments || []).forEach((p) => {
+    const r = row(paymentPartyId(p, byId));
+    r.paid += signedPayment(p);
+    if (p.date > r.lastDate) r.lastDate = p.date;
+  });
+  return [...rows.values()].map((r) => ({ ...r, balance: r.net - r.paid }));
+}
+
+function selectPayables(data) {
+  const rows = selectPartyBalances(data);
+  const paid = sumKurush(data.payments || [], signedPayment);
+  const payables = rows.reduce((s, r) => s + (r.balance > 0 ? r.balance : 0), 0);
+  const advances = rows.reduce((s, r) => s + (r.balance < 0 ? -r.balance : 0), 0);
+  const net = selectTotals(data.entries, data.settings).net;
+  // معادلة التحقق: الصافي = المدفوع فعلياً + المستحقات − المقدمات
+  const diff = net - (paid + payables - advances);
+  return { rows, paid, payables, advances, net, diff, ok: diff === 0 };
+}
+
+// كشف حساب طرف: القيود والدفعات بالترتيب الزمني برصيد متحرك
+function selectStatement(data, partyId) {
+  const byId = new Map(data.entries.map((e) => [e.id, e]));
+  const lines = [];
+  data.entries.forEach((e) => {
+    if (entryPartyId(e, byId) !== partyId) return;
+    lines.push({ id: e.id, date: e.date, createdAt: e.createdAt || 0, kind: e.type, text: e.item, debit: e.type === 'expense' ? e.total : 0, credit: e.type === 'expense' ? 0 : e.total });
+  });
+  (data.payments || []).forEach((p) => {
+    if (paymentPartyId(p, byId) !== partyId) return;
+    lines.push({ id: p.id, date: p.date, createdAt: (p.createdAt || 0) + 0.5, kind: p.kind, method: p.method, text: p.note || '', debit: p.kind === 'refund' ? p.amount : 0, credit: p.kind === 'refund' ? 0 : p.amount, payment: true });
+  });
+  lines.sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
+  let bal = 0;
+  return lines.map((l) => { bal += l.debit - l.credit; return { ...l, balance: bal }; });
+}
+
+/* بعد تعديل قيد: القيد بلا طرف يفضل مدفوع بالكامل كاش؛ والقيد اللي كان مدفوع بالكامل يتعدّل مبلغ دفعته.
+ * غير كده الدفعات متتغيرش (الجزئي والآجل يتسددوا من صفحة المستحقات). */
+function syncEntryPayments(d, e) {
+  const pays = d.payments || [];
+  if (e.type !== 'expense') return pays;
+  const old = d.entries.find((x) => x.id === e.id);
+  const mine = pays.filter((p) => p.entryId === e.id && p.kind === 'payment');
+  const reds = sumKurush(d.entries.filter((x) => x.linkedEntryId === e.id), (x) => x.total);
+  const paidBefore = sumKurush(mine, (p) => p.amount);
+  const wasFull = old && paidBefore >= old.total - reds;
+  if (!e.partyId || (wasFull && mine.length <= 1)) {
+    const amount = Math.max(0, e.total - reds);
+    const rest = pays.filter((p) => !(p.entryId === e.id && p.kind === 'payment'));
+    if (!amount) return rest;
+    const keep = mine[0] || { id: uid('pm'), createdAt: e.createdAt || Date.now(), kind: 'payment', note: '', isDemo: false, method: 'cash' };
+    return [...rest, { ...keep, entryId: e.id, partyId: e.partyId || null, date: keep.date || e.date, amount, method: e.partyId ? keep.method : 'cash' }];
+  }
+  return pays;
+}
+
+// --- التكلفة المتوقعة: دوال مشتقة لحظياً، مفيش حاجة منها بتتخزن ---
+const roundPound = (k) => Math.round(k / 100) * 100;
+function projectEntry(e, rate) {
+  const r = Number(rate) || 0;
+  if (r === 0) return { ...e };
+  const f = 1 + r / 100;
+  const hasUnit = e.unitPrice !== null && e.unitPrice !== undefined && e.quantity;
+  if (hasUnit) {
+    const unitPrice = roundPound(e.unitPrice * f);
+    return { ...e, unitPrice, total: Math.round(Number(e.quantity) * unitPrice) };
+  }
+  return { ...e, total: roundPound(e.total * f) };
+}
+const projectEntries = (entries, rate) => entries.map((e) => projectEntry(e, rate));
 
 // =============================================================================
 // 7. المكوّنات المشتركة
@@ -2288,6 +2735,21 @@ function CategoryBadge({ category }) {
       <span aria-hidden="true" className="inline-block w-2.5 h-2.5 rounded-full" style={{ background: CATEGORY_COLORS[category] }} />
       {CATEGORY_LABEL[category]}
     </Badge>
+  );
+}
+// شارات الدفع والرصيد — ألوان بتباين ≥ 4.5:1 مع النص الأبيض
+function PayStatusBadge({ status }) {
+  if (!status) return null;
+  const cls = status === 'paid' ? 'bg-emerald-700 text-white border-emerald-700' : status === 'partial' ? 'bg-amber-500 text-slate-900 border-amber-600' : 'bg-red-700 text-white border-red-700';
+  return <span className={cx('inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-xs font-bold whitespace-nowrap border', cls)}>{PAY_STATUSES.find((x) => x.id === status)?.label}</span>;
+}
+function BalanceBadge({ balance, className = '' }) {
+  const { fmt } = useTheme();
+  const st = balance > 0 ? ['bg-red-700', tr('مستحق له')] : balance < 0 ? ['bg-blue-800', tr('مقدم عنده')] : ['bg-emerald-700', tr('خالص')];
+  return (
+    <span className={cx('inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold whitespace-nowrap text-white', st[0], className)}>
+      {st[1]}{balance !== 0 ? <span className="tabular-nums" dir="ltr">{fmt.money(Math.abs(balance))}</span> : null}
+    </span>
   );
 }
 function TypeBadge({ type }) {
@@ -2663,8 +3125,8 @@ function ConfirmCard({ draft, data, onChange, onApprove, onDiscard, index, total
   const [manualPick, setManualPick] = useState(false);
   const entries = data.entries;
   const partyById = useMemo(() => new Map(data.parties.map((p) => [p.id, p])), [data.parties]);
-  const blockers = draftBlockers(draft);
-  const isRed = draft.type !== 'expense';
+  const isRed = draft.type === 'return' || draft.type === 'discount';
+  const isPay = draft.type === 'payment';
   const flags = draft.flags || {};
 
   const update = (fn) => { const d = cloneDraft(draft); fn(d); onChange(d); };
@@ -2694,6 +3156,12 @@ function ConfirmCard({ draft, data, onChange, onApprove, onDiscard, index, total
   const autoId = draft.link ? draft.link.autoId : null;
   const expenseOptions = useMemo(() => entries.filter((e) => e.type === 'expense' && entryBalance(entries, e).value > 0).sort(sortNewestFirst), [entries]);
   const splitTotal = draft.link && draft.link.split ? draft.link.split.reduce((s, x) => s + x.value, 0) : 0;
+  // المرتجع/الخصم على قيد مدفوع لطرف: لازم نسأل استرداد نقدي ولا رصيد عند المورد
+  const linkedPartyId = linked ? linked.partyId || null : null;
+  const linkedPaid = linked ? paidForEntry(data.payments || [], linked.id) : 0;
+  const askRefund = isRed && !!linkedPartyId && linkedPaid > 0;
+  const blockers = [...draftBlockers(draft), ...(askRefund && !draft.refundMode ? ['اختر: استرداد نقدي أو رصيد عند المورد'] : [])];
+  const hasParty = !!(draft.partyId || (draft.partyName && draft.createParty));
 
   return (
     <Card className={cx('space-y-4', Object.keys(flags).length ? 'ring-4 ring-amber-500' : '')}>
@@ -2703,12 +3171,20 @@ function ConfirmCard({ draft, data, onChange, onApprove, onDiscard, index, total
             {count > 1 && <Badge>{tr("سطر")} {fmt.num(index + 1)} {tr("من")} {fmt.num(count)}</Badge>}
             <TypeBadge type={draft.type} />
             {draft.type === 'expense' && <Badge>{tr("مصروف")}</Badge>}
+            {isPay && <Badge accent><Wallet size={12} aria-hidden="true" />{tr(draft.payKind === 'advance' ? 'دفعة مقدمة' : 'سداد')}</Badge>}
+            {draft.type === 'expense' && draft.payStatus && draft.payStatus !== 'paid' && <PayStatusBadge status={draft.payStatus} />}
           </div>
           {draft.rawText && <p className={cx('text-sm break-words', t.cardMuted)}>«{draft.rawText}»</p>}
         </div>
         {onDiscard && <button type="button" onClick={onDiscard} className={cx('min-h-11 min-w-11 rounded-xl flex items-center justify-center shrink-0', t.btnSecondary)} aria-label={tr("تجاهل هذا السطر")}><X size={20} /></button>}
       </div>
 
+      {isPay ? (
+        <div className={cx('p-3 space-y-1', t.inset)}>
+          <div className="text-sm font-bold">{tr(draft.payKind === 'advance' ? 'دفعة مقدمة بلا مصروف — بتتخصم من حساب الطرف' : 'سداد مستحقات لطرف')}</div>
+          <Field label={tr("المبلغ (ج.م)")} flag={!draft.total}><MoneyInput k={draft.total} onChange={(v) => update((d) => { d.total = v; delete d.flags.total; })} /></Field>
+        </div>
+      ) : (
       <div className={cx('p-3', t.inset)}>
         <div className="text-base font-extrabold break-words">{draft.item || <span className={t.warnText}>{tr("صنف غير محدد")}</span>}</div>
         <div className="flex items-center gap-2 mt-1 flex-wrap">
@@ -2722,6 +3198,7 @@ function ConfirmCard({ draft, data, onChange, onApprove, onDiscard, index, total
         </div>
         {draft.notes && <div className={cx('text-sm mt-1', t.cardMuted)}>{tr("ملاحظة")}: {tr(draft.notes)}</div>}
       </div>
+      )}
 
       <FlagList flags={flags} />
 
@@ -2791,7 +3268,7 @@ function ConfirmCard({ draft, data, onChange, onApprove, onDiscard, index, total
         </div>
       )}
 
-      {!isRed && (
+      {!isRed && !isPay && (
         <>
           <Field label={tr("الفئة")} flag={!!flags.category}>
             <Segmented options={CATEGORIES} value={draft.category} flagged={!!flags.category} onChange={(v) => update((d) => { d.category = v; delete d.flags.category; if (v === 'misc' && !d.phase) delete d.flags.phase; })} />
@@ -2806,7 +3283,7 @@ function ConfirmCard({ draft, data, onChange, onApprove, onDiscard, index, total
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Field label={tr("تاريخ الصرف")}>
+        <Field label={isPay ? tr("تاريخ الدفع") : tr("تاريخ الصرف")}>
           <TextInput type="date" value={draft.date} max="2100-12-31" onChange={(e) => update((d) => { d.date = e.target.value; })} />
         </Field>
         <Field label={tr("الطرف")} flag={!!flags.party}>
@@ -2831,13 +3308,45 @@ function ConfirmCard({ draft, data, onChange, onApprove, onDiscard, index, total
         </Field>
       </div>
 
-      {!isRed && (
+      {draft.type === 'expense' && (
+        <div className={cx('p-3 space-y-3', t.inset)}>
+          <Field label={tr("حالة الدفع")} flag={!!flags.payment}>
+            <Segmented options={PAY_STATUSES} value={draft.payStatus || 'paid'} flagged={!!flags.payment} onChange={(v) => update((d) => {
+              d.payStatus = v; delete d.flags.payment;
+              if (v === 'paid') d.paid = d.total; else if (v === 'credit') d.paid = 0; else if (!d.paid || d.paid >= (d.total || 0)) d.paid = null;
+            })} />
+          </Field>
+          {draft.payStatus === 'partial' && (
+            <Field label={tr("المدفوع (ج.م)")} flag={!draft.paid} hint={draft.total ? `${tr("المتبقي")}: ${fmt.money(Math.max(0, (draft.total || 0) - (draft.instantDiscount || 0) - (draft.paid || 0)))}` : null}>
+              <MoneyInput k={draft.paid} onChange={(v) => update((d) => { d.paid = v; })} />
+            </Field>
+          )}
+          {draft.payStatus !== 'credit' && hasParty && (
+            <Field label={tr("طريقة الدفع")}><Segmented options={PAY_METHODS} value={draft.method || 'cash'} onChange={(v) => update((d) => { d.method = v; })} /></Field>
+          )}
+          {!hasParty && <p className={cx('text-xs font-bold', t.cardMuted)}>{tr("القيد بلا طرف بيتسجّل مدفوع بالكامل كاش")}</p>}
+        </div>
+      )}
+      {isPay && (
+        <Field label={tr("طريقة الدفع")}><Segmented options={PAY_METHODS} value={draft.method || 'cash'} onChange={(v) => update((d) => { d.method = v; })} /></Field>
+      )}
+      {isRed && linked && (
+        askRefund ? (
+          <Field label={tr("القيد مدفوع — الفلوس دي")} flag={!draft.refundMode}>
+            <Segmented options={REFUND_MODES} value={draft.refundMode} flagged={!draft.refundMode} onChange={(v) => update((d) => { d.refundMode = v; })} />
+          </Field>
+        ) : (
+          <p className={cx('text-xs font-bold', t.cardMuted)}>{linkedPartyId ? tr("القيد لسه مش مدفوع — المرتجع بيقلّل المستحق للطرف") : tr("قيد بلا طرف — بيتسجّل استرداد نقدي")}</p>
+        )
+      )}
+
+      {draft.type === 'expense' && (
         <Field label={tr("خصم فوري على الفاتورة (اختياري)")} hint={draft.instantDiscount ? `${tr("الصافي بعد الخصم")}: ${fmt.money((draft.total || 0) - draft.instantDiscount)}` : tr("يُسجَّل كقيد خصم مرتبط بهذا القيد")}>
           <MoneyInput k={draft.instantDiscount || null} onChange={(v) => update((d) => { d.instantDiscount = v || 0; })} placeholder="0" />
         </Field>
       )}
 
-      {editing && !isRed && (
+      {editing && draft.type === 'expense' && (
         <div className={cx('p-3 space-y-3', t.inset)}>
           <Field label={tr("الصنف")} flag={!!flags.item}>
             <TextInput value={draft.item || ''} list="bl-items" onChange={(e) => update((d) => { d.item = e.target.value; delete d.flags.item; })} />
@@ -2860,7 +3369,7 @@ function ConfirmCard({ draft, data, onChange, onApprove, onDiscard, index, total
       {blockers.length > 0 && <p className={cx('text-sm font-bold', t.dangerText)}>{tr("قبل الاعتماد")}: {blockers.map(tr).join(' · ')}</p>}
       <div className="flex gap-2">
         <Btn variant="primary" size="lg" icon={Check} className="flex-1" disabled={blockers.length > 0} onClick={onApprove}>{tr("اعتماد")}</Btn>
-        {!isRed && <Btn size="lg" icon={editing ? ChevronUp : Pencil} onClick={() => setEditing((v) => !v)}>{editing ? tr("إخفاء") : tr("تعديل")}</Btn>}
+        {draft.type === 'expense' && <Btn size="lg" icon={editing ? ChevronUp : Pencil} onClick={() => setEditing((v) => !v)}>{editing ? tr("إخفاء") : tr("تعديل")}</Btn>}
       </div>
     </Card>
   );
@@ -2891,6 +3400,7 @@ function EntryForm({ data, initial, onSubmit, onCancel, submitLabel = tr("حفظ
   const [f, setF] = useState(() => ({
     type: 'expense', date: todayISO(), item: '', quantity: 1, unit: '', unitPrice: null, total: null, totalManual: false,
     category: 'materials', phase: null, partyId: null, newParty: null, notes: '', linkedEntryId: null, instantDiscount: 0,
+    payStatus: 'paid', paid: null, method: 'cash', refundMode: null,
     ...(initial || {}),
   }));
   const [errors, setErrors] = useState([]);
@@ -2903,6 +3413,7 @@ function EntryForm({ data, initial, onSubmit, onCancel, submitLabel = tr("حفظ
   const isRed = f.type !== 'expense';
   const expenseOptions = data.entries.filter((e) => e.type === 'expense' && e.id !== f.id).sort(sortNewestFirst);
   const reductionsOnThis = editingExisting && f.type === 'expense' ? entryBalance(data.entries, { ...f, id: f.id }) : null;
+  const askRefund = isRed && linked && linked.partyId && paidForEntry(data.payments || [], linked.id) > 0;
 
   const submit = () => {
     const errs = [];
@@ -2926,9 +3437,13 @@ function EntryForm({ data, initial, onSubmit, onCancel, submitLabel = tr("حفظ
       if (entry.total < reductionsOnThis.reducedValue) errs.push(`${tr("لا يمكن أن يقل الإجمالي عن مجموع المرتجعات والخصومات")} (${fmt.money(reductionsOnThis.reducedValue)})`);
       if ((entry.quantity || 0) + 1e-9 < reductionsOnThis.returnedQty) errs.push(`${tr("لا يمكن أن تقل الكمية عن المرتجع منها")} (${fmt.num(reductionsOnThis.returnedQty)})`);
     }
+    const hasParty = !!(f.partyId || f.newParty);
+    if (!editingExisting && !isRed && f.payStatus !== 'paid' && !hasParty) errs.push(tr('الآجل والدفع الجزئي محتاجين طرف'));
+    if (!editingExisting && !isRed && f.payStatus === 'partial' && !(f.paid > 0)) errs.push(tr('حدّد المبلغ المدفوع'));
+    if (!editingExisting && askRefund && !f.refundMode) errs.push(tr('اختر: استرداد نقدي أو رصيد عند المورد'));
     setErrors(errs);
     if (errs.length) return;
-    onSubmit(entry, f.newParty, f.type === 'expense' && !editingExisting ? Math.round(f.instantDiscount || 0) : 0);
+    onSubmit(entry, f.newParty, f.type === 'expense' && !editingExisting ? Math.round(f.instantDiscount || 0) : 0, { payStatus: f.payStatus, paid: f.paid, method: f.method, refundMode: f.refundMode });
   };
 
   const items = useMemo(() => [...new Set(data.entries.map((e) => e.item).filter(Boolean))], [data.entries]);
@@ -2981,6 +3496,17 @@ function EntryForm({ data, initial, onSubmit, onCancel, submitLabel = tr("حفظ
         )}
       </Field>
       {!isRed && !editingExisting && (
+        <div className={cx('p-3 space-y-3', t.inset)}>
+          <Field label={tr("حالة الدفع")}><Segmented options={PAY_STATUSES} value={f.payStatus} onChange={(v) => set({ payStatus: v })} /></Field>
+          {f.payStatus === 'partial' && <Field label={tr("المدفوع (ج.م)")}><MoneyInput k={f.paid} onChange={(v) => set({ paid: v })} /></Field>}
+          {f.payStatus !== 'credit' && (f.partyId || f.newParty) && <Field label={tr("طريقة الدفع")}><Segmented options={PAY_METHODS} value={f.method} onChange={(v) => set({ method: v })} /></Field>}
+          {!(f.partyId || f.newParty) && <p className={cx('text-xs font-bold', t.cardMuted)}>{tr("القيد بلا طرف بيتسجّل مدفوع بالكامل كاش")}</p>}
+        </div>
+      )}
+      {!editingExisting && askRefund && (
+        <Field label={tr("القيد مدفوع — الفلوس دي")} flag={!f.refundMode}><Segmented options={REFUND_MODES} value={f.refundMode} flagged={!f.refundMode} onChange={(v) => set({ refundMode: v })} /></Field>
+      )}
+      {!isRed && !editingExisting && (
         <Field label={tr("خصم فوري (اختياري)")}><MoneyInput k={f.instantDiscount || null} onChange={(v) => set({ instantDiscount: v || 0 })} /></Field>
       )}
       <Field label={tr("ملاحظات")}><TextInput value={f.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
@@ -3014,6 +3540,7 @@ function EntryCard({ e, data, onEdit, onDelete, onReduce, compact }) {
         <TypeBadge type={e.type} />
         <CategoryBadge category={e.category} />
         <PhaseBadge phase={e.phase} />
+        {!data.projected && e.type === 'expense' && e.partyId && entryPayStatus(e, data) !== 'paid' && <PayStatusBadge status={entryPayStatus(e, data)} />}
         {e.isDemo && <Badge>{tr("تجريبي")}</Badge>}
         {e.quantity && e.unit ? <span className={cx('text-xs font-semibold', t.cardMuted)} >{fmt.num(e.quantity)} {tr(e.unit)}{e.unitPrice !== null && e.quantity !== 1 ? ` × ${fmt.money(e.unitPrice, { currency: false })}` : ''}</span> : null}
       </div>
@@ -3056,7 +3583,9 @@ const NAV_ITEMS = [
   { id: 'dashboard', get label() { return tr('الرئيسية'); }, icon: Home, mobile: 'bar', component: DashboardPage },
   { id: 'entry', get label() { return tr('إدخال'); }, icon: PlusCircle, mobile: 'bar', component: EntryPage },
   { id: 'ledger', get label() { return tr('السجل'); }, icon: List, mobile: 'bar', component: LedgerPage },
-  { id: 'phases', get label() { return tr('المراحل'); }, icon: Layers, mobile: 'bar', component: PhasesPage },
+  { id: 'payables', get label() { return tr('المستحقات'); }, icon: Wallet, mobile: 'bar', component: PayablesPage },
+  { id: 'phases', get label() { return tr('المراحل'); }, icon: Layers, mobile: 'more', component: PhasesPage },
+  { id: 'projected', get label() { return tr('التكلفة المتوقعة'); }, icon: TrendingUp, mobile: 'more', component: ProjectedPage },
   { id: 'progress', get label() { return tr('تقدم الأعمال'); }, icon: ListChecks, mobile: 'more', component: ProgressPage },
   { id: 'photos', get label() { return tr('صور الموقع'); }, icon: Camera, mobile: 'more', component: PhotosPage },
   { id: 'materials', get label() { return tr('المواد'); }, icon: Package, mobile: 'more', component: MaterialsPage },
@@ -3069,6 +3598,7 @@ const MORE_ITEM = { id: 'more', get label() { return tr('المزيد'); }, icon
 
 function PageHeader({ title, subtitle, icon: Icon, action }) {
   const { t } = useTheme();
+  if (useContext(ViewDataCtx)) return null; // جوه صفحة التكلفة المتوقعة: العنوان بتاعها هي
   return (
     <div className="flex items-start justify-between gap-3 mb-4">
       <div className="min-w-0">
@@ -3254,6 +3784,19 @@ function BackgroundField() {
   );
 }
 
+function PaidPayablesRow() {
+  const { data, go } = useApp();
+  const p = useMemo(() => selectPayables(data), [data]);
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <StatCard icon={CheckCircle2} label={tr('المدفوع فعلياً')} k={p.paid} hint={tr('مجموع الدفعات ناقص الاستردادات')} />
+      <button type="button" className="text-start" onClick={() => go('payables')}>
+        <StatCard icon={Wallet} label={tr('المستحقات علينا')} k={p.payables} hint={p.advances ? `${tr('مقدمات عند الموردين')}: ${formatMoney(p.advances, data.settings.numerals)}` : tr('اضغط لكشف الحساب')} />
+      </button>
+    </div>
+  );
+}
+
 function ProgressSummaryCard() {
   const { data, go } = useApp();
   const { t, fmt } = useTheme();
@@ -3328,6 +3871,7 @@ function DashboardPage() {
         </div>
       )} />
       <StatCard hero icon={Wallet} label={tr("صافي تكلفة الاستكمال")} k={totals.net} hint={tr("إجمالي المصروفات ناقص المرتجعات والخصومات")} />
+      <PaidPayablesRow />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <ProgressSummaryCard />
         <RecentPhotosCard />
@@ -3425,7 +3969,7 @@ function DashboardPage() {
 const ENTRY_EXAMPLES = ['30 ألف طوب أحمر سعر الألف 2100', 'نقلة رمل 1800 من الحاج سيد', 'يومية 3 عمال نظافة 400 للواحد', 'مرتجع 2000 طوبة'];
 
 function EntryPage() {
-  const { data, entryState, setEntryState, speech, commitDraft, addEntry, go } = useApp();
+  const { data, entryState, setEntryState, speech, commitDraft, addEntry, go , online } = useApp();
   const { t } = useTheme();
   const { tab, text, drafts } = entryState;
   const set = (patch) => setEntryState((s) => ({ ...s, ...patch }));
@@ -3480,6 +4024,11 @@ function EntryPage() {
               </div>
             )}
             {speech.error && <div className={cx('rounded-xl p-3 text-sm font-bold flex items-start gap-2', t.dangerBox)} role="alert"><MicOff size={18} className="shrink-0" aria-hidden="true" />{tr(speech.error)}</div>}
+            {speech.supported && !online && (
+              <div className={cx('rounded-xl p-3 text-sm font-semibold flex items-start gap-2', t.inset)} role="status">
+                <WifiOff size={18} className="shrink-0" aria-hidden="true" />{tr('الميكروفون متوقف لأن مفيش إنترنت (التعرّف على الصوت محتاج نت). الكتابة شغالة عادي والقيود بتتحفظ.')}
+              </div>
+            )}
             {!speech.supported && (
               <div className={cx('rounded-xl p-3 text-sm font-semibold flex items-start gap-2', t.inset)}>
                 <Info size={18} className="shrink-0" aria-hidden="true" />{tr("متصفحك لا يدعم التعرّف على الصوت داخل الصفحة. اضغط زر الميكروفون في لوحة مفاتيح الموبايل واتكلّم داخل خانة النص")}.
@@ -3488,7 +4037,7 @@ function EntryPage() {
             <div className="flex gap-2">
               <Btn variant="primary" size="lg" icon={Calculator} className="flex-1" onClick={analyze} disabled={!text.trim()}>{tr("تحليل")}</Btn>
               {speech.supported && (
-                <Btn size="lg" variant={speech.listening ? 'danger' : 'dark'} icon={speech.listening ? MicOff : Mic} onClick={() => (speech.listening ? speech.stop() : speech.start())} aria-label={speech.listening ? tr("إيقاف التسجيل") : tr("تسجيل بالصوت")}>
+                <Btn size="lg" variant={speech.listening ? 'danger' : 'dark'} disabled={!online && !speech.listening} icon={speech.listening ? MicOff : Mic} onClick={() => (speech.listening ? speech.stop() : speech.start())} aria-label={speech.listening ? tr("إيقاف التسجيل") : tr("تسجيل بالصوت")}>
                   {speech.listening ? tr("إيقاف") : tr("تكلّم")}
                 </Btn>
               )}
@@ -3512,7 +4061,7 @@ function EntryPage() {
         </>
       ) : (
         <Card>
-          <EntryForm data={data} onSubmit={(entry, newParty, instant) => { addEntry(entry, newParty, instant); go('ledger'); }} />
+          <EntryForm data={data} onSubmit={(entry, newParty, instant, payInfo) => { addEntry(entry, newParty, instant, payInfo); go('ledger'); }} />
         </Card>
       )}
     </div>
@@ -3520,13 +4069,17 @@ function EntryPage() {
 }
 
 // --- 8.3 السجل العام ---
-const EMPTY_FILTERS = { search: '', category: '', phase: '', type: '', partyId: '', from: '', to: '' };
+const EMPTY_FILTERS = { search: '', category: '', phase: '', type: '', partyId: '', payStatus: '', from: '', to: '' };
 function LedgerPage() {
   const { data, openEdit, requestDelete, openReduce, go } = useApp();
   const { t, fmt } = useTheme();
   const [f, setF] = useState(EMPTY_FILTERS);
   const [showFilters, setShowFilters] = useState(false);
-  const list = useMemo(() => filterEntries(data.entries, f, data.parties), [data, f]);
+  const list = useMemo(() => {
+    const l = filterEntries(data.entries, f, data.parties);
+    // فلتر حالة الدفع — للمصروفات فقط
+    return f.payStatus ? l.filter((e) => entryPayStatus(e, data) === f.payStatus) : l;
+  }, [data, f]);
   const net = sumKurush(list, signedTotal);
   const active = Object.entries(f).filter(([k, v]) => k !== 'search' && v).length;
   const partyName = (id) => data.parties.find((p) => p.id === id)?.name || '';
@@ -3543,7 +4096,7 @@ function LedgerPage() {
           <Btn icon={Filter} onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters}>{active ? `${tr("فلاتر")} (${fmt.num(active)})` : tr("فلاتر")}</Btn>
         </div>
         {(showFilters || active > 0) && (
-          <div className="grid grid-cols-2 lg:grid-cols-6 gap-2">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
             <Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} aria-label={tr("الفئة")}>
               <option value="">{tr("كل الفئات")}</option>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
             </Select>
@@ -3555,6 +4108,9 @@ function LedgerPage() {
             </Select>
             <Select value={f.partyId} onChange={(e) => setF({ ...f, partyId: e.target.value })} aria-label={tr("الطرف")}>
               <option value="">{tr("كل الأطراف")}</option>{data.parties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </Select>
+            <Select value={f.payStatus} onChange={(e) => setF({ ...f, payStatus: e.target.value })} aria-label={tr("حالة الدفع")}>
+              <option value="">{tr("كل حالات الدفع")}</option>{PAY_STATUSES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
             </Select>
             <TextInput type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} aria-label={tr("من تاريخ")} />
             <TextInput type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} aria-label={tr("إلى تاريخ")} />
@@ -3589,7 +4145,7 @@ function LedgerPage() {
                   return (
                     <tr key={e.id} className={cx('border-b align-top', t.divider)}>
                       <td className="p-2">{fmt.date(e.date)}</td>
-                      <td className="p-2"><div className="font-bold">{e.item}</div><div className="flex gap-1 mt-1"><TypeBadge type={e.type} />{e.isDemo && <Badge>{tr("تجريبي")}</Badge>}</div>{e.notes && <div className={cx('text-xs', t.cardMuted)}>{tr(e.notes)}</div>}</td>
+                      <td className="p-2"><div className="font-bold">{e.item}</div><div className="flex gap-1 mt-1"><TypeBadge type={e.type} />{e.partyId && entryPayStatus(e, data) !== 'paid' && <PayStatusBadge status={entryPayStatus(e, data)} />}{e.isDemo && <Badge>{tr("تجريبي")}</Badge>}</div>{e.notes && <div className={cx('text-xs', t.cardMuted)}>{tr(e.notes)}</div>}</td>
                       <td className="p-2 whitespace-nowrap tabular-nums">{e.quantity ? `${fmt.num(e.quantity)} ${tr(e.unit || '')}` : '—'}</td>
                       <td className="p-2 whitespace-nowrap tabular-nums">{e.unitPrice !== null && e.unitPrice !== undefined ? fmt.money(e.unitPrice) : '—'}</td>
                       <td className={cx('p-2 whitespace-nowrap tabular-nums font-extrabold', e.type !== 'expense' ? t.dangerText : '')}>{e.type !== 'expense' ? '−' : ''}{fmt.money(e.total)}{bal && bal.reducedValue > 0 && <div className={cx('text-xs', t.warnText)}>{tr("صافي")} {fmt.money(e.total - bal.reducedValue)}</div>}</td>
@@ -3695,7 +4251,8 @@ function PhasesPage() {
 
 // --- 8.5 المواد ---
 function MaterialsPage() {
-  const { data, go } = useApp();
+  const { data: appData, go } = useApp();
+  const data = useContext(ViewDataCtx) || appData; // التكلفة المتوقعة بتعرض نفس الصفحة ببيانات مُسقطة
   const { t, fmt } = useTheme();
   const groups = useMemo(() => selectMaterials(data.entries), [data.entries]);
   const tot = groups.reduce((s, g) => ({ gross: s.gross + g.gross, red: s.red + g.reductions, net: s.net + g.net }), { gross: 0, red: 0, net: 0 });
@@ -3750,7 +4307,8 @@ function MaterialsPage() {
 
 // --- 8.6 العمالة ---
 function LaborPage() {
-  const { data, go } = useApp();
+  const { data: appData, go } = useApp();
+  const data = useContext(ViewDataCtx) || appData; // التكلفة المتوقعة بتعرض نفس الصفحة ببيانات مُسقطة
   const { t, fmt } = useTheme();
   const lab = useMemo(() => selectLabor(data.entries, data.parties), [data]);
   const [open, setOpen] = useState(null);
@@ -3787,7 +4345,8 @@ function LaborPage() {
 
 // --- 8.7 النثريات ---
 function MiscPage() {
-  const { data, go } = useApp();
+  const { data: appData, go } = useApp();
+  const data = useContext(ViewDataCtx) || appData; // التكلفة المتوقعة بتعرض نفس الصفحة ببيانات مُسقطة
   const { t, fmt, sizes } = useTheme();
   const m = useMemo(() => selectMisc(data.entries), [data.entries]);
   return (
@@ -3853,7 +4412,7 @@ function buildCSV(data) {
 }
 
 function ExportPage() {
-  const { data, restoreData, notify } = useApp();
+  const { data, restoreData, notify, startPrint, markBackup } = useApp();
   const { t, fmt } = useTheme();
   const fileRef = useRef(null);
   const [pending, setPending] = useState(null);
@@ -3887,9 +4446,9 @@ function ExportPage() {
       </Card>
       <Card className="space-y-3">
         <h3 className="font-extrabold flex items-center gap-2"><Database size={18} aria-hidden="true" />{tr("نسخة احتياطية كاملة (JSON")})</h3>
-        <p className={cx('text-sm', t.cardMuted)}>{tr("تشمل القيود والأطراف والإعدادات. احفظها على Google Drive أو واتساب بشكل دوري")}.</p>
+        <p className={cx('text-sm', t.cardMuted)}>{tr("تشمل القيود والأطراف والدفعات والإعدادات. احفظها على Google Drive أو واتساب بشكل دوري")}.</p>
         <div className="flex flex-wrap gap-2">
-          <Btn variant="dark" icon={Download} onClick={() => { downloadFile(`${tr("نسخة-احتياطية-العمارة")}-${stamp}.json`, JSON.stringify({ ...data, exportedAt: new Date().toISOString() }, null, 2), 'application/json'); notify(tr("تم حفظ النسخة الاحتياطية")); }}>{tr("حفظ نسخة احتياطية")}</Btn>
+          <Btn variant="dark" icon={Download} onClick={() => { downloadFile(backupFileName(), backupJSON(data), 'application/json'); markBackup(); notify(tr("تم حفظ النسخة الاحتياطية")); }}>{tr("حفظ نسخة احتياطية")}</Btn>
           <Btn icon={Upload} onClick={() => fileRef.current && fileRef.current.click()}>{tr("استعادة من ملف")}</Btn>
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={onFile} />
         </div>
@@ -3898,7 +4457,7 @@ function ExportPage() {
       <Card className="space-y-3">
         <h3 className="font-extrabold flex items-center gap-2"><Printer size={18} aria-hidden="true" />{tr("تقرير PDF")}</h3>
         <p className={cx('text-sm', t.cardMuted)}>{tr("اطبع التقرير أو اختر \"حفظ كـ PDF\" من نافذة الطباعة: ترويسة المشروع، الملخص المالي، وجدول لكل مرحلة")}.</p>
-        <Btn icon={Printer} onClick={() => window.print()}>{tr("طباعة التقرير")}</Btn>
+        <Btn icon={Printer} onClick={() => startPrint(null)}>{tr("طباعة التقرير")}</Btn>
       </Card>
       <ConfirmDialog
         open={!!pending} title={tr("استعادة النسخة الاحتياطية")} danger confirmLabel={tr("استبدال البيانات")}
@@ -3917,7 +4476,11 @@ function ParserTestPanel() {
   const show = (v) => (v === null || v === undefined ? '∅' : typeof v === 'object' ? JSON.stringify(v) : String(v));
   return (
     <div className="space-y-3">
-      <Btn variant="dark" icon={FlaskConical} onClick={() => setResults(runParserTests())}>{tr("اختبار المحلل")}</Btn>
+      <Btn variant="dark" icon={FlaskConical} onClick={() => setResults([
+        ...runParserTests(),
+        ...runMigrationTests().map((r) => ({ ...r, input: `[${tr('ترحيل')}] ${tr(r.name)}` })),
+        ...runProjectionTests().map((r, i) => ({ ...r, name: `proj${i}`, input: `[${tr('التكلفة المتوقعة')}] ${i + 1}` })),
+      ])}>{tr("اختبار المحلل")}</Btn>
       {results && (
         <div className="space-y-2">
           <div className={cx('font-black text-lg', passed === results.length ? t.okText : t.dangerText)}>{passed} / {results.length} {tr("نجحت")}</div>
@@ -3925,7 +4488,7 @@ function ParserTestPanel() {
             <div key={r.name} className={cx('rounded-xl p-3 border-2', r.pass ? 'border-emerald-700' : 'border-red-700')}>
               <div className="font-bold flex items-start gap-2">
                 <span className={cx('text-lg leading-none', r.pass ? t.okText : t.dangerText)} aria-label={r.pass ? tr("نجحت") : tr("فشلت")}>{r.pass ? '✓' : '✗'}</span>
-                <span className="min-w-0 break-words">{r.input}{r.fixture && <span className={cx('text-xs font-semibold', t.cardMuted)}> ({tr("مع قيود")}: {r.fixture === 'bricks' ? tr("فاتورتَي طوب") : tr("طوب + أسمنت")})</span>}</span>
+                <span className="min-w-0 break-words">{r.input}{r.fixture && <span className={cx('text-xs font-semibold', t.cardMuted)}> ({tr("مع قيود")}: {({ bricks: tr("فاتورتَي طوب"), 'bricks+cement': tr("طوب + أسمنت"), sayed: tr('الحاج سيد'), 'sayed-credit': tr('الحاج سيد عليه 1800') })[r.fixture] || r.fixture})</span>}</span>
               </div>
               {!r.pass && (
                 <ul className="mt-2 text-xs space-y-1" dir="ltr">
@@ -3937,6 +4500,25 @@ function ParserTestPanel() {
         </div>
       )}
     </div>
+  );
+}
+
+// معادلة التحقق الدائمة: الصافي = المدفوع فعلياً + المستحقات − المقدمات
+function PayablesCheckCard() {
+  const { data } = useApp();
+  const { t } = useTheme();
+  const p = useMemo(() => selectPayables(data), [data]);
+  return (
+    <Card className={cx('space-y-2', p.ok ? '' : 'ring-4 ring-red-700')}>
+      <h3 className="font-extrabold flex items-center gap-2"><Calculator size={18} aria-hidden="true" />{tr('معادلة المستحقات')}</h3>
+      <div className={cx('p-3 text-sm font-bold tabular-nums space-y-1', t.inset)}>
+        <div>{tr('الصافي')} = {tr('المدفوع فعلياً')} + {tr('المستحقات')} − {tr('المقدمات')}</div>
+        <div dir="ltr" className="text-start"><Money k={p.net} /> = <Money k={p.paid} /> + <Money k={p.payables} /> − <Money k={p.advances} /></div>
+      </div>
+      {p.ok
+        ? <div className={cx('text-sm font-bold flex items-center gap-2', t.okText)}><CheckCircle2 size={16} aria-hidden="true" />{tr('المعادلة متطابقة')}</div>
+        : <div className="rounded-xl p-3 text-sm font-bold bg-red-700 text-white flex items-center gap-2" role="alert"><AlertTriangle size={16} aria-hidden="true" />{tr('فرق في المعادلة')}: <Money k={p.diff} /></div>}
+    </Card>
   );
 }
 
@@ -3977,6 +4559,7 @@ function SettingsPage() {
           <Segmented options={[{ id: false, label: tr("عادي") }, { id: true, label: tr("إضاءة عالية") }]} value={data.settings.highContrast} onChange={(v) => updateSettings({ highContrast: v })} />
         </Field>
       </Card>
+      <PayablesCheckCard />
       <Card className="space-y-3">
         <h3 className="font-extrabold flex items-center gap-2"><FlaskConical size={18} aria-hidden="true" />{tr("اختبار المحلل")}</h3>
         <ParserTestPanel />
@@ -4136,6 +4719,7 @@ function MorePage() {
   return (
     <div className="space-y-4">
       <PageHeader title={tr("المزيد")} icon={MoreHorizontal} />
+      <InstallButton wide />
       <div className="grid grid-cols-1 gap-2">
         {NAV_ITEMS.filter((n) => n.mobile === 'more').map((n) => (
           <button key={n.id} type="button" onClick={() => go(n.id)} className={cx(t.card, 'p-4 min-h-14 flex items-center justify-between gap-3 text-start')}>
@@ -4149,7 +4733,48 @@ function MorePage() {
 }
 
 // --- 8.11 تقرير الطباعة (يظهر فقط عند الطباعة) ---
-function PrintReport({ data }) {
+function PrintStatement({ data, partyId }) {
+  const n = data.settings.numerals;
+  const party = data.parties.find((p) => p.id === partyId);
+  if (!party) return null;
+  const lines = selectStatement(data, partyId);
+  const row = selectPartyBalances(data).find((r) => r.partyId === partyId) || { net: 0, paid: 0, balance: 0 };
+  const m = (k) => formatMoney(k, n);
+  const label = (l) => (l.payment ? (l.kind === 'refund' ? tr('استرداد') : tr('دفعة')) : TYPE_LABEL[l.kind]);
+  return (
+    <div className="hidden print:block bg-white text-black p-6 text-sm" dir={isEN() ? 'ltr' : 'rtl'} style={{ fontFamily: "'Cairo','Tajawal',sans-serif" }}>
+      <div className="border-b-2 border-black pb-3 mb-4">
+        <h1 className="text-2xl font-black">{tr('كشف حساب')} — {party.name}</h1>
+        <div>{PROJECT.name} · {PROJECT.location}</div>
+        <div>{tr('تاريخ الطباعة')}: {formatDate(todayISO(), n, { weekday: true })}</div>
+      </div>
+      <table className="w-full mb-4 border-collapse"><tbody>
+        {[[tr('إجمالي التعامل'), row.net], [tr('المدفوع'), row.paid]].map(([l, v]) => <tr key={l}><td className="border border-black p-1 font-bold">{l}</td><td className="border border-black p-1">{m(v)}</td></tr>)}
+        <tr><td className="border border-black p-1 font-bold">{tr('الرصيد')}</td><td className="border border-black p-1 font-black">{row.balance > 0 ? `${tr('مستحق له')} ${m(row.balance)}` : row.balance < 0 ? `${tr('مقدم عنده')} ${m(-row.balance)}` : tr('خالص')}</td></tr>
+      </tbody></table>
+      <table className="w-full border-collapse text-xs">
+        <thead><tr>{[tr('التاريخ'), tr('البيان'), tr('عليه'), tr('له/مدفوع'), tr('الرصيد')].map((h) => <th key={h} className="border border-black p-1 text-start">{h}</th>)}</tr></thead>
+        <tbody>
+          {lines.map((l) => (
+            <tr key={l.id}>
+              <td className="border border-black p-1">{formatDateShort(l.date, n)}</td>
+              <td className="border border-black p-1">{label(l)}{l.text ? ` — ${tr(l.text)}` : ''}</td>
+              <td className="border border-black p-1">{l.debit ? m(l.debit) : ''}</td>
+              <td className="border border-black p-1">{l.credit ? m(l.credit) : ''}</td>
+              <td className="border border-black p-1 font-bold">{m(l.balance)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function PrintReport({ data: rawData, view }) {
+  if (view && view.kind === 'statement') return <PrintStatement data={rawData} partyId={view.partyId} />;
+  // التكلفة المتوقعة: نفس التقرير بأرقام مُسقطة، بعنوانها وتاريخ اليوم، ومن غير ميزانيات
+  const projected = view && view.kind === 'projection';
+  const data = projected ? { ...rawData, entries: projectEntries(rawData.entries, view.rate) } : rawData;
   const n = data.settings.numerals;
   const totals = selectTotals(data.entries, data.settings);
   const phases = selectByPhase(data.entries, data.settings);
@@ -4158,7 +4783,7 @@ function PrintReport({ data }) {
   return (
     <div className="hidden print:block bg-white text-black p-6 text-sm" dir={isEN() ? 'ltr' : 'rtl'} style={{ fontFamily: "'Cairo','Tajawal',sans-serif" }}>
       <div className="border-b-2 border-black pb-3 mb-4">
-        <h1 className="text-2xl font-black">{tr("تقرير حسابات")} {PROJECT.name}</h1>
+        <h1 className="text-2xl font-black">{projected ? `${tr('التكلفة المتوقعة')} — ${PROJECT.name}` : `${tr("تقرير حسابات")} ${PROJECT.name}`}</h1>
         <div>{PROJECT.location} · {PROJECT.building} · {tr("الدور")} {formatNumber(FLOOR_AREA_M2, n)} {tr("م² · أرض")} {formatNumber(PROJECT.plotArea, n)} {tr("م²")}</div>
         <div>{tr("تاريخ الطباعة")}: {formatDate(todayISO(), n, { weekday: true })}</div>
       </div>
@@ -4175,7 +4800,7 @@ function PrintReport({ data }) {
         const list = data.entries.filter((e) => (p.id === UNASSIGNED ? !e.phase : e.phase === p.id)).sort((a, b) => a.date.localeCompare(b.date));
         return (
           <div key={p.id} className="mb-4" style={{ breakInside: 'avoid-page' }}>
-            <h3 className="font-black">{p.id !== UNASSIGNED ? `${p.id} — ` : ''}{p.name}{p.restriction ? ` (${p.restriction})` : ''} · {tr("الصافي")} {m(p.net)}{p.budget ? ` ${tr("من ميزانية")} ${m(p.budget)}` : ''}</h3>
+            <h3 className="font-black">{p.id !== UNASSIGNED ? `${p.id} — ` : ''}{p.name}{p.restriction ? ` (${p.restriction})` : ''} · {tr("الصافي")} {m(p.net)}{p.budget && !projected ? ` ${tr("من ميزانية")} ${m(p.budget)}` : ''}</h3>
             <table className="w-full border-collapse text-xs">
               <thead><tr>{[tr("التاريخ"), tr("النوع"), tr("الصنف"), tr("الكمية"), tr("سعر الوحدة"), tr("الإجمالي"), tr("الطرف")].map((h) => <th key={h} className="border border-black p-1 text-start">{h}</th>)}</tr></thead>
               <tbody>
@@ -4702,6 +5327,389 @@ function ProgressPage() {
   );
 }
 
+// --- 8.15 الموردين والمستحقات ---
+const waPhone = (phone) => {
+  const d = String(phone || '').replace(/[^\d]/g, '');
+  if (!d) return '';
+  if (d.startsWith('00')) return d.slice(2);
+  if (d.startsWith('0')) return `20${d.slice(1)}`; // رقم مصري محلي
+  return d;
+};
+// رسالة واتساب بالعربي دايماً (للطرف) — بتتفتح جاهزة ومش بتتبعت لوحدها
+function buildWhatsAppText(party, row, numerals) {
+  const m = (k) => {
+    const s = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(Math.abs(k) / 100);
+    return `${numerals === 'arabic' ? toArabicNumerals(s) : s} ج.م`;
+  };
+  const state = row.balance > 0 ? `مستحق لكم: ${m(row.balance)}` : row.balance < 0 ? `مقدم عندكم: ${m(row.balance)}` : 'الحساب خالص';
+  return [
+    `السلام عليكم ${party.name}`,
+    `ملخص الحساب — ${PROJECT_RAW.name}`,
+    `إجمالي التعامل: ${m(row.net)}`,
+    `المدفوع: ${m(row.paid)}`,
+    state,
+    `حتى ${formatDate(todayISO(), numerals)}`,
+  ].join('\n');
+}
+
+function PaymentModal({ open, party, suggested, onClose }) {
+  const { addPayment } = useApp();
+  const { t, fmt } = useTheme();
+  const [f, setF] = useState({ amount: null, date: todayISO(), method: 'cash', note: '' });
+  useEffect(() => { if (open) setF({ amount: suggested > 0 ? suggested : null, date: todayISO(), method: 'cash', note: '' }); }, [open, suggested]);
+  if (!open || !party) return null;
+  const ok = f.amount > 0 && f.date;
+  return (
+    <Modal open onClose={onClose} title={`${tr('سداد دفعة')} — ${party.name}`}
+      footer={<><Btn onClick={onClose}>{tr('إلغاء')}</Btn><Btn variant="primary" icon={Check} disabled={!ok} onClick={() => { addPayment({ partyId: party.id, amount: Math.round(f.amount), date: f.date, method: f.method, note: f.note.trim() || (suggested > 0 ? 'سداد' : 'دفعة مقدمة') }); onClose(); }}>{tr('تسجيل الدفعة')}</Btn></>}>
+      <div className="space-y-3">
+        <Field label={tr('المبلغ (ج.م)')} hint={suggested > 0 ? `${tr('المستحق له')}: ${fmt.money(suggested)}` : tr('لو مفيش مستحق، الدفعة بتتسجّل مقدم عنده')}>
+          <MoneyInput k={f.amount} onChange={(v) => setF({ ...f, amount: v })} />
+        </Field>
+        {suggested > 0 && (
+          <div className="flex flex-wrap gap-2">
+            <Chip onClick={() => setF({ ...f, amount: suggested })}>{tr('الكل')} <Money k={suggested} /></Chip>
+            <Chip onClick={() => setF({ ...f, amount: Math.round(suggested / 2 / 100) * 100 })}>{tr('نص المبلغ')}</Chip>
+          </div>
+        )}
+        <Field label={tr('التاريخ')}><TextInput type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
+        <Field label={tr('طريقة الدفع')}><Segmented options={PAY_METHODS} value={f.method} onChange={(v) => setF({ ...f, method: v })} /></Field>
+        <Field label={tr('ملاحظة (اختياري)')}><TextInput value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
+        <p className={cx('text-xs', t.cardMuted)}>{tr('الدفعة دي مش مربوطة بقيد — بتتخصم من رصيد الطرف')}</p>
+      </div>
+    </Modal>
+  );
+}
+
+function StatementModal({ party, onClose, onPay }) {
+  const { data, deletePayment, startPrint } = useApp();
+  const { t, fmt } = useTheme();
+  const [delId, setDelId] = useState(null);
+  if (!party) return null;
+  const lines = selectStatement(data, party.id);
+  const row = selectPartyBalances(data).find((r) => r.partyId === party.id) || { net: 0, paid: 0, balance: 0 };
+  const wa = `https://wa.me/${waPhone(party.phone)}?text=${encodeURIComponent(buildWhatsAppText(party, row, fmt.numerals))}`;
+  const label = (l) => (l.payment ? (l.kind === 'refund' ? tr('استرداد') : tr('دفعة')) : TYPE_LABEL[l.kind]);
+  return (
+    <Modal open wide onClose={onClose} title={`${tr('كشف حساب')} — ${party.name}`}
+      footer={(
+        <>
+          <a href={wa} target="_blank" rel="noopener noreferrer" className={cx('inline-flex items-center justify-center gap-2 rounded-xl font-bold min-h-11 px-4', t.btnSecondary)}><MessageCircle size={18} aria-hidden="true" />{tr('واتساب')}</a>
+          <Btn icon={Printer} onClick={() => startPrint({ kind: 'statement', partyId: party.id })}>{tr('طباعة')}</Btn>
+          <Btn variant="primary" icon={Wallet} onClick={() => onPay(party, row.balance)}>{tr('سداد دفعة')}</Btn>
+        </>
+      )}>
+      <div className="space-y-3">
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <div className={cx('p-2', t.inset)}><div className={cx('text-xs font-bold', t.cardMuted)}>{tr('إجمالي التعامل')}</div><div className="font-extrabold tabular-nums"><Money k={row.net} /></div></div>
+          <div className={cx('p-2', t.inset)}><div className={cx('text-xs font-bold', t.cardMuted)}>{tr('المدفوع')}</div><div className="font-extrabold tabular-nums"><Money k={row.paid} /></div></div>
+          <div className={cx('p-2 flex flex-col items-center justify-center gap-1', t.inset)}><div className={cx('text-xs font-bold', t.cardMuted)}>{tr('الرصيد')}</div><BalanceBadge balance={row.balance} /></div>
+        </div>
+        {!lines.length ? <p className={cx('text-sm', t.cardMuted)}>{tr('لا توجد حركات بعد')}</p> : (
+          <div className="overflow-x-auto -mx-4 px-4">
+            <table className="w-full text-sm min-w-[34rem]">
+              <thead className={cx('border-b-2 text-start', t.divider)}>
+                <tr className="font-extrabold">{[tr('التاريخ'), tr('البيان'), tr('عليه'), tr('له/مدفوع'), tr('الرصيد'), ''].map((h, i) => <th key={i} className="p-2 whitespace-nowrap text-start">{h}</th>)}</tr>
+              </thead>
+              <tbody>
+                {lines.map((l) => (
+                  <tr key={l.id} className={cx('border-b align-top', t.divider)}>
+                    <td className="p-2 whitespace-nowrap">{fmt.date(l.date)}</td>
+                    <td className="p-2"><div className="font-bold">{label(l)}{l.method && l.payment ? ` · ${PAY_METHOD_LABEL[l.method]}` : ''}</div>{l.text && <div className={cx('text-xs', t.cardMuted)}>{tr(l.text)}</div>}</td>
+                    <td className="p-2 tabular-nums whitespace-nowrap">{l.debit ? <Money k={l.debit} /> : ''}</td>
+                    <td className="p-2 tabular-nums whitespace-nowrap">{l.credit ? <Money k={l.credit} /> : ''}</td>
+                    <td className="p-2 tabular-nums whitespace-nowrap font-extrabold"><Money k={l.balance} /></td>
+                    <td className="p-2">{l.payment && <button type="button" className={cx('min-h-11 min-w-11 rounded-xl flex items-center justify-center', t.btnSecondary)} onClick={() => setDelId(l.id)} aria-label={tr('حذف الدفعة')}><Trash2 size={16} /></button>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className={cx('text-xs', t.cardMuted)}>{tr('الرصيد الموجب = مستحق له، والسالب = مقدم عنده')}</p>
+      </div>
+      <ConfirmDialog open={!!delId} danger title={tr('حذف الدفعة')} confirmLabel={tr('حذف')} message={tr('هل تريد حذف الدفعة دي؟ الرصيد هيتغير.')}
+        onCancel={() => setDelId(null)} onConfirm={() => { deletePayment(delId); setDelId(null); }} />
+    </Modal>
+  );
+}
+
+function PayablesPage() {
+  const { data } = useApp();
+  const { t, fmt, sizes } = useTheme();
+  const [kind, setKind] = useState('');
+  const [stmt, setStmt] = useState(null);
+  const [pay, setPay] = useState(null);
+  const pay0 = useMemo(() => selectPayables(data), [data]);
+  const rows = useMemo(() => {
+    const byParty = new Map(pay0.rows.filter((r) => r.partyId).map((r) => [r.partyId, r]));
+    return data.parties
+      .filter((p) => !kind || p.kind === kind)
+      .map((p) => ({ party: p, ...(byParty.get(p.id) || { net: 0, gross: 0, paid: 0, balance: 0, lastDate: '' }) }))
+      .sort((a, b) => b.balance - a.balance || Math.abs(b.net) - Math.abs(a.net));
+  }, [data.parties, pay0, kind]);
+  const stmtParty = stmt ? data.parties.find((p) => p.id === stmt) : null;
+  return (
+    <div className="space-y-4">
+      <PageHeader title={tr('الموردين والمستحقات')} subtitle={tr('رصيد كل طرف = قيوده − اللي اتدفعله')} icon={Wallet} />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <Card><div className={cx('text-sm font-bold', t.cardMuted)}>{tr('المستحقات علينا')}</div><div className={cx(sizes.md, t.bigNum, 'tabular-nums text-red-700')}><Money k={pay0.payables} /></div></Card>
+        <Card><div className={cx('text-sm font-bold', t.cardMuted)}>{tr('مقدمات عند الموردين')}</div><div className={cx(sizes.md, t.bigNum, 'tabular-nums text-blue-800')}><Money k={pay0.advances} /></div></Card>
+        <Card><div className={cx('text-sm font-bold', t.cardMuted)}>{tr('المدفوع فعلياً')}</div><div className={cx(sizes.md, t.bigNum, 'tabular-nums')}><Money k={pay0.paid} /></div></Card>
+      </div>
+      <Segmented options={[{ id: '', label: tr('الكل') }, ...PARTY_KINDS]} value={kind} onChange={setKind} />
+      {!rows.length ? (
+        <EmptyState icon={Users} title={tr('لا توجد أطراف بعد')} text={tr('الأطراف بتتضاف من بطاقة التأكيد لما تذكر اسم المورد أو المقاول.')} />
+      ) : (
+        <div className="space-y-2">
+          {rows.map((r) => (
+            <Card key={r.party.id} className="space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <button type="button" className="min-w-0 text-start min-h-11" onClick={() => setStmt(r.party.id)}>
+                  <div className="font-extrabold break-words">{r.party.name}</div>
+                  <div className={cx('text-xs', t.cardMuted)}>{PARTY_KIND_LABEL[r.party.kind]}{r.lastDate ? ` · ${tr('آخر حركة')} ${fmt.date(r.lastDate)}` : ''}</div>
+                </button>
+                <BalanceBadge balance={r.balance} className="shrink-0" />
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <div><span className={t.cardMuted}>{tr('إجمالي التعامل')}: </span><span className="font-bold tabular-nums"><Money k={r.net} /></span></div>
+                <div><span className={t.cardMuted}>{tr('المدفوع')}: </span><span className="font-bold tabular-nums"><Money k={r.paid} /></span></div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Btn size="sm" icon={FileText} onClick={() => setStmt(r.party.id)}>{tr('كشف حساب')}</Btn>
+                <Btn size="sm" variant={r.balance > 0 ? 'primary' : 'secondary'} icon={Wallet} onClick={() => setPay({ party: r.party, suggested: r.balance })}>{tr('سداد دفعة')}</Btn>
+                <a href={`https://wa.me/${waPhone(r.party.phone)}?text=${encodeURIComponent(buildWhatsAppText(r.party, r, fmt.numerals))}`} target="_blank" rel="noopener noreferrer"
+                  className={cx('inline-flex items-center justify-center gap-2 rounded-xl font-bold min-h-11 px-3 text-sm', t.btnSecondary)}><MessageCircle size={16} aria-hidden="true" />{tr('واتساب')}</a>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+      {stmtParty && <StatementModal party={stmtParty} onClose={() => setStmt(null)} onPay={(p, bal) => setPay({ party: p, suggested: bal })} />}
+      <PaymentModal open={!!pay} party={pay && pay.party} suggested={pay ? pay.suggested : 0} onClose={() => setPay(null)} />
+    </div>
+  );
+}
+
+// --- 8.16 التكلفة المتوقعة ---
+/* الصفحة بتعرض أرقام متوقعة كحسابات عادية — المعامل نفسه مبيظهرش إلا جوه نافذة الترس وهي مفتوحة.
+ * الصفحات (المواد/العمالة/النثريات) بتتعرض بنفس مكوّناتها عن طريق ViewDataCtx ببيانات مُسقطة. */
+const ViewDataCtx = createContext(null);
+const PROJ_TABS = [
+  { id: 'materials', get label() { return tr('المواد'); } },
+  { id: 'labor', get label() { return tr('العمالة'); } },
+  { id: 'misc', get label() { return tr('النثريات'); } },
+  { id: 'phases', get label() { return tr('حسب المرحلة'); } },
+  { id: 'all', get label() { return tr('السجل الكامل'); } },
+];
+function buildProjectedCSV(data, rate) {
+  const entries = projectEntries(data.entries, rate);
+  const partyName = (id) => data.parties.find((p) => p.id === id)?.name || '';
+  const head = [tr('التاريخ'), tr('النوع'), tr('الصنف'), tr('الكمية'), tr('الوحدة'), tr('سعر الوحدة (ج.م)'), tr('الإجمالي (ج.م)'), tr('الأثر على الصافي (ج.م)'), tr('الفئة'), tr('المرحلة'), tr('الطرف')];
+  const rows = [...entries].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt).map((e) => [
+    e.date, TYPE_LABEL[e.type], e.item, e.quantity ?? '', e.unit || '',
+    e.unitPrice !== null && e.unitPrice !== undefined ? fromKurush(e.unitPrice).toFixed(2) : '',
+    fromKurush(e.total).toFixed(2), fromKurush(signedTotal(e)).toFixed(2),
+    CATEGORY_LABEL[e.category], e.phase ? `${e.phase} ${getPhase(e.phase).short}` : UNASSIGNED_LABEL, partyName(e.partyId),
+  ]);
+  const tt = selectTotals(entries, data.settings);
+  const top = [[tr('التكلفة المتوقعة'), PROJECT.name], [tr('التاريخ'), todayISO()], []];
+  const summary = [[], [tr('الملخص')], [tr('إجمالي المصروفات'), fromKurush(tt.gross).toFixed(2)], [tr('المرتجعات والخصومات'), fromKurush(tt.reductions).toFixed(2)], [tr('الصافي'), fromKurush(tt.net).toFixed(2)], [tr('القيمة التأسيسية'), fromKurush(tt.baseline).toFixed(2)], [tr('الإجمالي التراكمي'), fromKurush(tt.cumulative).toFixed(2)]];
+  return `﻿${[...top, head, ...rows, ...summary].map((r) => r.map(csvCell).join(',')).join('\r\n')}`;
+}
+
+function ProjectedPage() {
+  const { data, updateSettings, startPrint, notify } = useApp();
+  const { t, fmt, sizes } = useTheme();
+  const saved = Number(data.settings.projectionRate);
+  const [rate, setRate] = useState(Number.isFinite(saved) ? saved : 30);
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState('materials');
+  const entries = useMemo(() => projectEntries(data.entries, rate), [data.entries, rate]);
+  const view = useMemo(() => ({ ...data, entries, payments: [], projected: true }), [data, entries]);
+  const totals = selectTotals(entries, data.settings);
+  const phases = useMemo(() => selectByPhase(entries, data.settings).filter((p) => p.count > 0), [entries, data.settings]);
+  const close = () => { setOpen(false); if (rate !== saved) updateSettings({ projectionRate: rate }); };
+  const clamp = (v) => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+  return (
+    <div className="space-y-4">
+      <PageHeader title={tr('التكلفة المتوقعة')} subtitle={PROJECT.name} icon={TrendingUp}
+        action={<button type="button" onClick={() => setOpen(true)} className={cx('min-h-11 min-w-11 rounded-xl flex items-center justify-center shrink-0', t.btnSecondary)} aria-label={tr('إعدادات الصفحة')}><SettingsIcon size={20} /></button>} />
+      <StatCard hero icon={Wallet} label={tr('صافي تكلفة الاستكمال')} k={totals.net} hint={tr('إجمالي المصروفات ناقص المرتجعات والخصومات')} />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <StatCard icon={FileText} label={tr('إجمالي مصروفات الاستكمال')} k={totals.gross} />
+        <StatCard icon={RotateCcw} label={tr('المرتجعات والخصومات')} k={totals.reductions} />
+        <StatCard icon={Building2} label={tr('القيمة التأسيسية')} k={totals.baseline} hint={tr('الأرض + الهيكل الخرساني')} />
+        <StatCard icon={Layers} label={tr('الإجمالي التراكمي')} k={totals.cumulative} hint={tr('التأسيسية + صافي الاستكمال')} />
+      </div>
+      <Card className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className={cx('text-sm font-bold', t.cardMuted)}>{tr('تكلفة الاستكمال لكل م²')}</div>
+          <div className={cx(sizes.sm, t.bigNum, 'tabular-nums')}>{formatMoneyApprox(totals.costPerM2, fmt.numerals)}</div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Btn icon={Printer} onClick={() => startPrint({ kind: 'projection', rate })}>{tr('طباعة')}</Btn>
+          <Btn icon={Download} onClick={() => { downloadFile(`${tr('التكلفة-المتوقعة')}-${todayISO()}.csv`, buildProjectedCSV(data, rate), 'text/csv;charset=utf-8'); notify(tr('تم تصدير ملف CSV')); }}>{tr('تصدير CSV')}</Btn>
+        </div>
+      </Card>
+      <div className="overflow-x-auto -mx-3 px-3"><div className="w-max"><Segmented options={PROJ_TABS} value={tab} onChange={setTab} /></div></div>
+      <ViewDataCtx.Provider value={view}>
+        {tab === 'materials' && <MaterialsPage />}
+        {tab === 'labor' && <LaborPage />}
+        {tab === 'misc' && <MiscPage />}
+      </ViewDataCtx.Provider>
+      {tab === 'phases' && (
+        <div className="space-y-2">
+          {phases.map((p) => (
+            <Card key={p.id} className="space-y-2">
+              <div className="flex justify-between gap-2 items-start">
+                <div className="min-w-0"><div className="flex items-center gap-2 flex-wrap">{p.id !== UNASSIGNED && <Badge>{p.id}</Badge>}<span className="font-extrabold">{p.name}</span></div><div className={cx('text-xs mt-1', t.cardMuted)}>{fmt.num(p.count)} {tr('قيد')}</div></div>
+                <div className="font-extrabold tabular-nums shrink-0"><Money k={p.net} /></div>
+              </div>
+              <ProgressBar pct={totals.net ? (p.net / totals.net) * 100 : 0} status="ok" />
+              <div className="flex flex-wrap gap-3 text-xs font-bold">{p.byCategory.filter((c) => c.net).map((c) => <span key={c.id}>{CATEGORY_LABEL[c.id]}: <Money k={c.net} /></span>)}</div>
+            </Card>
+          ))}
+        </div>
+      )}
+      {tab === 'all' && (
+        <Card className="p-0 overflow-x-auto">
+          <table className="w-full text-sm min-w-[36rem]">
+            <thead className={cx('border-b-2 text-start', t.divider)}>
+              <tr className="font-extrabold">{[tr('التاريخ'), tr('الصنف'), tr('الكمية'), tr('سعر الوحدة'), tr('الإجمالي'), tr('الفئة'), tr('المرحلة')].map((h) => <th key={h} className="p-2 whitespace-nowrap text-start">{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {[...entries].sort(sortNewestFirst).map((e) => (
+                <tr key={e.id} className={cx('border-b align-top', t.divider)}>
+                  <td className="p-2 whitespace-nowrap">{fmt.date(e.date)}</td>
+                  <td className="p-2"><div className="font-bold">{e.item}</div><TypeBadge type={e.type} /></td>
+                  <td className="p-2 whitespace-nowrap tabular-nums">{e.quantity ? `${fmt.num(e.quantity)} ${tr(e.unit || '')}` : '—'}</td>
+                  <td className="p-2 whitespace-nowrap tabular-nums">{e.unitPrice !== null && e.unitPrice !== undefined ? fmt.money(e.unitPrice) : '—'}</td>
+                  <td className={cx('p-2 whitespace-nowrap tabular-nums font-extrabold', isReduction(e) ? t.dangerText : '')}>{isReduction(e) ? '−' : ''}{fmt.money(e.total)}</td>
+                  <td className="p-2"><CategoryBadge category={e.category} /></td>
+                  <td className="p-2"><PhaseBadge phase={e.phase} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
+      <Modal open={open} onClose={close} title={tr('إعدادات الصفحة')} footer={<Btn variant="primary" icon={Check} onClick={close}>{tr('تم')}</Btn>}>
+        <div className="space-y-4">
+          <Field label="%">
+            <div className="flex items-center gap-3">
+              <input type="number" inputMode="numeric" min="0" max="100" value={rate} onChange={(e) => setRate(clamp(e.target.value))}
+                className={cx('w-24 min-h-11 px-3 text-lg font-bold tabular-nums', t.input)} dir="ltr" aria-label="%" />
+              <input type="range" min="0" max="100" step="1" value={rate} onChange={(e) => setRate(clamp(e.target.value))} className="flex-1 accent-amber-500 h-11" aria-label="%" />
+            </div>
+          </Field>
+          <div className="flex flex-wrap gap-2">{[10, 20, 30, 50].map((v) => <Chip key={v} active={rate === v} onClick={() => setRate(v)}>{fmt.num(v)}</Chip>)}</div>
+        </div>
+      </Modal>
+    </div>
+  );
+}
+
+// --- 8.17 PWA: التثبيت، الاتصال، التحديث، حماية البيانات، تذكير النسخة الاحتياطية ---
+const LAST_BACKUP_KEY = 'building-ledger-last-backup';
+const BACKUP_SNOOZE_KEY = 'building-ledger-backup-snooze';
+const IOS_TIP_KEY = 'building-ledger-ios-tip';
+const WEEK_MS = 7 * 24 * 3600 * 1000;
+const lsGet = (k) => { try { return window.localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { window.localStorage.setItem(k, v); } catch (e) { /* تجاهل */ } };
+function usePWA() {
+  const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
+  const [installEvt, setInstallEvt] = useState(null);
+  const [installed, setInstalled] = useState(() => typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true));
+  const [updateReg, setUpdateReg] = useState(null);
+  const [iosTip, setIosTip] = useState(false);
+  const [backupDue, setBackupDue] = useState(false);
+  useEffect(() => {
+    const on = () => setOnline(true); const off = () => setOnline(false);
+    const bip = (e) => { e.preventDefault(); setInstallEvt(e); };
+    const done = () => { setInstalled(true); setInstallEvt(null); };
+    const upd = (e) => setUpdateReg(e.detail || window.__swReg || null);
+    window.addEventListener('online', on); window.addEventListener('offline', off);
+    window.addEventListener('beforeinstallprompt', bip); window.addEventListener('appinstalled', done);
+    window.addEventListener('sw-update', upd);
+    if (window.__swReg && window.__swReg.waiting && navigator.serviceWorker?.controller) setUpdateReg(window.__swReg);
+    // حماية البيانات من المسح التلقائي للمتصفح
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then((p) => { if (!p) navigator.storage.persist(); }).catch(() => {});
+    // iPhone: تعليمات الإضافة للشاشة الرئيسية مرة واحدة
+    const ua = navigator.userAgent || '';
+    const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (ios && !installed && !lsGet(IOS_TIP_KEY)) setIosTip(true);
+    // تذكير أسبوعي بالنسخة الاحتياطية (أول مرة بيبدأ العد من دلوقتي)
+    if (!lsGet(LAST_BACKUP_KEY)) lsSet(LAST_BACKUP_KEY, String(Date.now()));
+    const last = Math.max(Number(lsGet(LAST_BACKUP_KEY)) || 0, Number(lsGet(BACKUP_SNOOZE_KEY)) || 0);
+    setBackupDue(Date.now() - last > WEEK_MS);
+    return () => {
+      window.removeEventListener('online', on); window.removeEventListener('offline', off);
+      window.removeEventListener('beforeinstallprompt', bip); window.removeEventListener('appinstalled', done);
+      window.removeEventListener('sw-update', upd);
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return {
+    online, installed, iosTip, backupDue, updateReady: !!updateReg,
+    canInstall: !!installEvt && !installed,
+    install: async () => { if (!installEvt) return; installEvt.prompt(); try { await installEvt.userChoice; } catch (e) { /* تجاهل */ } setInstallEvt(null); },
+    dismissIosTip: () => { lsSet(IOS_TIP_KEY, '1'); setIosTip(false); },
+    snoozeBackup: () => { lsSet(BACKUP_SNOOZE_KEY, String(Date.now())); setBackupDue(false); },
+    backupDone: () => { lsSet(LAST_BACKUP_KEY, String(Date.now())); setBackupDue(false); },
+    applyUpdate: () => {
+      const reg = updateReg || window.__swReg;
+      window.__swUpdating = true;
+      if (reg && reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' }); else window.location.reload();
+    },
+  };
+}
+const backupFileName = () => `${tr('نسخة-احتياطية-العمارة')}-${todayISO()}.json`;
+const backupJSON = (data) => JSON.stringify({ ...data, exportedAt: new Date().toISOString() }, null, 2);
+
+function ConnectionPill() {
+  const { online } = useApp();
+  return online
+    ? <span className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-xs font-bold bg-emerald-700 text-white" title={tr('متصل')}><Wifi size={12} aria-hidden="true" /><span className="sr-only">{tr('متصل')}</span></span>
+    : <span className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-xs font-bold bg-slate-200 text-slate-900" role="status"><WifiOff size={12} aria-hidden="true" />{tr('بدون نت')}</span>;
+}
+
+function InstallButton({ className = '', wide }) {
+  const { pwa } = useApp();
+  if (!pwa.canInstall) return null;
+  return <Btn variant="primary" icon={Smartphone} className={cx(wide ? 'w-full' : '', className)} onClick={pwa.install}>{tr('تثبيت التطبيق')}</Btn>;
+}
+
+// أشرطة صغيرة فوق المحتوى: تحديث متاح، تعليمات iPhone، تذكير النسخة الاحتياطية
+function PwaBanners() {
+  const { pwa, data, markBackup } = useApp();
+  const bar = 'mx-3 mt-3 lg:mx-6 rounded-xl px-3 py-2 text-sm font-bold flex flex-wrap items-center gap-2';
+  return (
+    <>
+      {pwa.updateReady && (
+        <div className={cx(bar, 'bg-blue-800 text-white')} role="status">
+          <RefreshCw size={16} aria-hidden="true" /><span className="flex-1 min-w-0">{tr('تحديث متاح للتطبيق')}</span>
+          <button type="button" className="min-h-11 px-3 rounded-xl bg-white text-slate-900 font-extrabold" onClick={pwa.applyUpdate}>{tr('تحديث الآن')}</button>
+        </div>
+      )}
+      {pwa.iosTip && (
+        <div className={cx(bar, 'bg-white text-slate-900')} role="note">
+          <Smartphone size={16} aria-hidden="true" />
+          <span className="flex-1 min-w-0">{tr('لتثبيت التطبيق على iPhone: اضغط زر المشاركة ⎋ في Safari ثم «إضافة إلى الشاشة الرئيسية»')}</span>
+          <button type="button" className="min-h-11 min-w-11 flex items-center justify-center" onClick={pwa.dismissIosTip} aria-label={tr('إخفاء التنبيه')}><X size={16} /></button>
+        </div>
+      )}
+      {pwa.backupDue && (
+        <div className={cx(bar, 'bg-amber-500 text-slate-900')} role="note">
+          <Database size={16} aria-hidden="true" />
+          <span className="flex-1 min-w-0">{tr('عدّى أسبوع من آخر نسخة احتياطية — خد نسخة JSON واحفظها على Drive أو واتساب')}</span>
+          <button type="button" className="min-h-11 px-3 rounded-xl bg-slate-900 text-white font-extrabold" onClick={() => { downloadFile(backupFileName(), backupJSON(data), 'application/json'); markBackup(); }}>{tr('حفظ نسخة')}</button>
+          <button type="button" className="min-h-11 px-2 underline" onClick={pwa.snoozeBackup}>{tr('بعدين')}</button>
+        </div>
+      )}
+    </>
+  );
+}
+
 // --- 8.12 المزامنة: شارة الحالة، شاشة الدخول، بطاقة الحساب ---
 const AUTH_ERRORS = {
   'auth/unauthorized-domain': 'هذا الموقع غير مضاف في Firebase ← Authentication ← Settings ← Authorized domains.',
@@ -4817,6 +5825,9 @@ export default function App() {
     setBgState(v || null);
     return true;
   }, []);
+  const pwa = usePWA();
+  const online = pwa.online;
+  const markBackup = pwa.backupDone;
   const [boot] = useState(() => (typeof window === 'undefined' ? { data: createEmptyData(), mode: 'memory', error: null } : loadData()));
   const [data, setData] = useState(boot.data);
   const dataRef = useRef(boot.data);
@@ -4828,6 +5839,17 @@ export default function App() {
   const [editEntry, setEditEntry] = useState(null);
   const [reduceDraft, setReduceDraft] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  // الطباعة: null = التقرير العام، أو { kind: 'statement', partyId } / { kind: 'projection' }
+  const [printView, setPrintView] = useState(null);
+  const startPrint = useCallback((view) => {
+    setPrintView(view || null);
+    setTimeout(() => { window.print(); }, 60);
+  }, []);
+  useEffect(() => {
+    const after = () => setPrintView(null);
+    window.addEventListener('afterprint', after);
+    return () => window.removeEventListener('afterprint', after);
+  }, []);
   const [entryState, setEntryState] = useState({ tab: 'smart', text: '', drafts: [] });
 
   // --- المزامنة: undefined = جاري التحقق، null = غير مسجّل ---
@@ -4861,11 +5883,16 @@ export default function App() {
         if (lastMeta.fromCache || seeded) return;
         seeded = true;
         const local = dataRef.current;
-        writeCloudDiff(user.uid, { entries: [], parties: [], settings: null }, local).catch((e) => setSync((s) => ({ ...s, error: e && e.code })));
+        writeCloudDiff(user.uid, { entries: [], parties: [], payments: [], settings: null }, local).catch((e) => setSync((s) => ({ ...s, error: e && e.code })));
         return;
       }
       clearTimeout(timer);
-      const next = migrate({ schemaVersion: SCHEMA_VERSION, entries: cloud.entries, parties: cloud.parties, settings: cloud.settings });
+      const cloudVersion = Number(cloud.settings.schemaVersion) || 1;
+      const next = migrate({ schemaVersion: cloudVersion, entries: cloud.entries, parties: cloud.parties, payments: cloud.payments, settings: cloud.settings });
+      // حساب قديم (نسخة 1): نرفع دفعات الترحيل مرة واحدة — معرّفاتها ثابتة فمفيش تكرار لو جهازين رحّلوا مع بعض
+      if (cloudVersion < SCHEMA_VERSION && !lastMeta.fromCache) {
+        writeCloudDiff(user.uid, { entries: cloud.entries, parties: cloud.parties, payments: cloud.payments, settings: cloud.settings }, next).catch((e) => setSync((s) => ({ ...s, error: e && e.code })));
+      }
       dataRef.current = next;
       setData(next);
       setCloudReady(true);
@@ -4938,16 +5965,32 @@ export default function App() {
   const commitDraft = (draft, { silent } = {}) => {
     const res = draftToEntries(draft, data);
     if (res.errors.length) return { ok: false, errors: res.errors };
-    mutate((d) => ({ ...d, entries: [...d.entries, ...res.entries], parties: res.newParty ? [...d.parties, res.newParty] : d.parties }),
-      silent ? tr("تم اعتماد القيود") : `${tr("تم اعتماد")}: ${draft.item || TYPE_LABEL[draft.type]}`);
+    mutate((d) => ({ ...d, entries: [...d.entries, ...res.entries], payments: [...(d.payments || []), ...res.payments], parties: res.newParty ? [...d.parties, res.newParty] : d.parties }),
+      silent ? tr("تم اعتماد القيود") : `${tr("تم اعتماد")}: ${draft.type === 'payment' ? tr(draft.payKind === 'advance' ? 'دفعة مقدمة' : 'سداد') : (draft.item || TYPE_LABEL[draft.type])}`);
     return { ok: true };
   };
-  const addEntry = (entry, newParty, instantDiscount = 0) => {
+  const addEntry = (entry, newParty, instantDiscount = 0, payInfo = {}) => {
     const party = newParty ? { id: uid('p'), name: newParty.name, kind: newParty.kind, phone: '', isDemo: false } : null;
     const e = { ...entry, partyId: party ? party.id : entry.partyId };
     const extra = instantDiscount > 0 ? [{ ...e, id: uid('e'), createdAt: e.createdAt + 1, type: 'discount', linkedEntryId: e.id, quantity: null, unit: '', unitPrice: null, total: instantDiscount, notes: 'خصم فوري', rawText: '' }] : [];
-    mutate((d) => ({ ...d, entries: [...d.entries, e, ...extra], parties: party ? [...d.parties, party] : d.parties }), `${tr("تم حفظ")}: ${e.item}`);
+    // الدفع للإدخال اليدوي بنفس قواعد بطاقة التأكيد
+    const pays = [];
+    if (e.type === 'expense') {
+      const due = e.total - Math.max(0, instantDiscount);
+      let paid = due;
+      if (e.partyId && payInfo.payStatus === 'credit') paid = 0;
+      else if (e.partyId && payInfo.payStatus === 'partial') paid = Math.min(Math.max(0, Math.round(payInfo.paid || 0)), due);
+      if (paid > 0) pays.push({ id: uid('pm'), partyId: e.partyId || null, date: e.date, createdAt: e.createdAt, amount: paid, method: e.partyId ? (payInfo.method || 'cash') : 'cash', entryId: e.id, kind: 'payment', note: '', isDemo: false });
+    } else {
+      const linked = dataRef.current.entries.find((x) => x.id === e.linkedEntryId);
+      const lp = linked ? linked.partyId : null;
+      const mode = payInfo.refundMode || (lp ? 'credit' : 'cash');
+      if (mode === 'cash' && e.total > 0) pays.push({ id: uid('rf'), partyId: lp || null, date: e.date, createdAt: e.createdAt, amount: e.total, method: payInfo.method || 'cash', entryId: e.id, kind: 'refund', note: '', isDemo: false });
+    }
+    mutate((d) => ({ ...d, entries: [...d.entries, e, ...extra], payments: [...(d.payments || []), ...pays], parties: party ? [...d.parties, party] : d.parties }), `${tr("تم حفظ")}: ${e.item}`);
   };
+  const addPayment = (pm, message) => mutate((d) => ({ ...d, payments: [...(d.payments || []), { id: uid('pm'), createdAt: Date.now(), method: 'cash', kind: 'payment', entryId: null, note: '', isDemo: false, ...pm }] }), message || tr('تم تسجيل الدفعة'));
+  const deletePayment = (id) => mutate((d) => ({ ...d, payments: (d.payments || []).filter((p) => p.id !== id) }), tr('تم حذف الدفعة'));
   const updateEntry = (entry, newParty) => {
     const party = newParty ? { id: uid('p'), name: newParty.name, kind: newParty.kind, phone: '', isDemo: false } : null;
     const e = { ...entry, partyId: party ? party.id : entry.partyId };
@@ -4960,11 +6003,13 @@ export default function App() {
         if (x.linkedEntryId === e.id) return { ...x, category: e.category, phase: e.phase };
         return x;
       }),
+      payments: syncEntryPayments(d, e),
     }), tr("تم حفظ التعديل"));
     setEditEntry(null);
   };
-  const deleteEntries = (ids, message) => mutate((d) => ({ ...d, entries: d.entries.filter((e) => !ids.includes(e.id)) }), message);
-  const unlinkAndDelete = (id) => mutate((d) => ({ ...d, entries: d.entries.filter((e) => e.id !== id).map((e) => (e.linkedEntryId === id ? { ...e, linkedEntryId: null, notes: [e.notes, 'فُكّ ربطه بعد حذف القيد الأصلي'].filter(Boolean).join(' — ') } : e)) }), tr("تم الحذف وفك الربط"));
+  // حذف القيد يحذف دفعاته المربوطة بيه
+  const deleteEntries = (ids, message) => mutate((d) => ({ ...d, entries: d.entries.filter((e) => !ids.includes(e.id)), payments: (d.payments || []).filter((p) => !ids.includes(p.entryId)) }), message);
+  const unlinkAndDelete = (id) => mutate((d) => ({ ...d, payments: (d.payments || []).filter((p) => p.entryId !== id), entries: d.entries.filter((e) => e.id !== id).map((e) => (e.linkedEntryId === id ? { ...e, linkedEntryId: null, notes: [e.notes, 'فُكّ ربطه بعد حذف القيد الأصلي'].filter(Boolean).join(' — ') } : e)) }), tr("تم الحذف وفك الربط"));
   const updateSettings = (patch, msg) => mutate((d) => ({ ...d, settings: { ...d.settings, ...patch } }), patch.baseline !== undefined ? tr("تم تعديل القيمة التأسيسية") : patch.project ? tr("تم حفظ بيانات المشروع") : patch.phaseBudgets ? tr("تم حفظ الميزانية") : (msg || null));
   const clearDemo = () => mutate((d) => {
     const demoIds = new Set(d.entries.filter((e) => e.isDemo).map((e) => e.id));
@@ -4972,6 +6017,7 @@ export default function App() {
       ...d,
       entries: d.entries.filter((e) => !e.isDemo).map((e) => (demoIds.has(e.linkedEntryId) ? { ...e, linkedEntryId: null } : e)),
       parties: d.parties.filter((p) => !p.isDemo || d.entries.some((e) => !e.isDemo && e.partyId === p.id)),
+      payments: (d.payments || []).filter((p) => !p.isDemo),
     };
   }, tr("تم مسح البيانات التجريبية"));
   const clearAll = () => mutate(() => createEmptyData(), tr("تم مسح كل البيانات"));
@@ -4994,14 +6040,17 @@ export default function App() {
   const onFab = () => {
     go('entry');
     setEntryState((s) => ({ ...s, tab: 'smart' }));
-    if (speech.supported) { if (speech.listening) speech.stop(); else speech.start(); } else {
+    if (speech.supported && !online && !speech.listening) {
+      notify(tr('الميكروفون محتاج إنترنت — اكتب القيد'));
+      setTimeout(() => { const el = document.getElementById('smart-text'); if (el) el.focus(); }, 50);
+    } else if (speech.supported) { if (speech.listening) speech.stop(); else speech.start(); } else {
       setTimeout(() => { const el = document.getElementById('smart-text'); if (el) el.focus(); }, 50);
     }
   };
 
   const appValue = {
-    data, mode, go, notify, cloudEnabled, user, cloudUid, sync, doSignIn, doSignOut, chooseLocalOnly, entryState, setEntryState, speech, commitDraft, addEntry, updateEntry,
-    openEdit, openReduce, requestDelete, updateSettings, clearDemo, clearAll, restoreData, updateParty, deleteParty,
+    online, pwa, markBackup, data, mode, go, notify, cloudEnabled, user, cloudUid, sync, doSignIn, doSignOut, chooseLocalOnly, entryState, setEntryState, speech, commitDraft, addEntry, updateEntry,
+    openEdit, openReduce, requestDelete, updateSettings, addPayment, deletePayment, startPrint, clearDemo, clearAll, restoreData, updateParty, deleteParty,
   };
   const current = page === 'more' ? MORE_ITEM : (NAV_ITEMS.find((n) => n.id === page) || NAV_ITEMS[0]);
   const PageComp = current.component;
@@ -5033,7 +6082,7 @@ export default function App() {
           <aside className={cx('hidden lg:flex fixed top-0 start-0 bottom-0 w-64 flex-col z-30 border-e', t.nav, t.navBorder)}>
             <div className="p-5">
               <div className="font-black text-lg leading-tight">{tr("حسابات العمارة")}</div>
-              <div className="mt-2"><SyncBadge /></div>
+              <div className="mt-2 flex flex-wrap gap-1"><SyncBadge /><ConnectionPill /></div>
               <div className="text-xs mt-1">{PROJECT.location}</div>
             </div>
             <nav className="flex-1 px-3 space-y-1 overflow-y-auto" aria-label={tr("القائمة الرئيسية")}>
@@ -5045,6 +6094,7 @@ export default function App() {
               ))}
             </nav>
             <div className="p-3 space-y-2">
+              <InstallButton wide />
               <LangToggle wide />
               <Btn variant={hc ? 'dark' : 'primary'} icon={hc ? Moon : Sun} className="w-full" onClick={() => updateSettings({ highContrast: !hc })}>{hc ? tr("الوضع العادي") : tr("إضاءة عالية")}</Btn>
             </div>
@@ -5054,7 +6104,7 @@ export default function App() {
             {/* ترويسة الموبايل */}
             <header className={cx('lg:hidden sticky top-0 z-20 flex items-center justify-between gap-2 px-3 py-2 border-b', t.nav, t.navBorder)}>
               <div className="min-w-0">
-                <div className="font-black leading-tight flex flex-wrap items-center gap-x-2 gap-y-0.5"><span className="truncate">{tr("حسابات العمارة")}</span> <SyncBadge /></div>
+                <div className="font-black leading-tight flex flex-wrap items-center gap-x-2 gap-y-0.5"><span className="truncate">{tr("حسابات العمارة")}</span> <SyncBadge /> <ConnectionPill /></div>
                 <div className="text-xs truncate">{tr("صافي الاستكمال")}: <span className="font-bold tabular-nums">{theme.fmt.money(selectTotals(data.entries, data.settings).net)}</span></div>
               </div>
               <div className="flex items-center gap-1 shrink-0">
@@ -5072,6 +6122,7 @@ export default function App() {
               </div>
             )}
 
+            <PwaBanners />
             <main className="max-w-6xl mx-auto px-3 lg:px-6 pt-4 pb-40 lg:pb-12">
               <PageComp />
             </main>
@@ -5130,7 +6181,7 @@ export default function App() {
             )}
           </Modal>
         </div>
-        <PrintReport data={data} />
+        <PrintReport data={data} view={printView} />
       </AppCtx.Provider>
     </ThemeCtx.Provider>
   );
