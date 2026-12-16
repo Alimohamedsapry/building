@@ -3701,7 +3701,7 @@ const BUILTIN_BGS = [
   { id: 'night-corner', src: './bg/night-corner.jpg', get label() { return tr('ليل · ناصية'); } },
   { id: 'day', src: './bg/building.jpg', get label() { return tr('نهار'); } },
 ];
-const BG_ROTATE_MS = 9000;
+const BG_ROTATE_MS = 15000;
 // طبقات الخلفية: كل الصور فوق بعض، والظاهرة بس اللي شفافيتها 1 (تبديل ناعم)
 function BgLayers({ position }) {
   const { bgList, bgIndex } = useTheme();
@@ -3933,11 +3933,12 @@ function ProgressSummaryCard() {
   );
 }
 
-function RecentPhotosCard() {
+function RecentPhotosCard({ hideEmpty }) {
   const { go } = useApp();
   const { t } = useTheme();
   const [photos] = usePhotos();
   const recent = useMemo(() => (photos || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.createdAt - a.createdAt).slice(0, 6), [photos]);
+  if (hideEmpty && !recent.length) return null;
   return (
     <Card className="space-y-3">
       <div className="flex items-center justify-between gap-2"><h3 className="text-lg font-extrabold flex items-center gap-2"><Camera size={20} aria-hidden="true" />{tr('آخر صور الموقع')}</h3><Btn size="sm" onClick={() => go('photos')}>{recent.length ? tr('كل الصور') : tr('تصوير')}</Btn></div>
@@ -3963,11 +3964,10 @@ const daysAgoISO = (n) => { const d = new Date(); d.setDate(d.getDate() - n); re
 function DashboardHero({ totals, pay, prog, hasTasks }) {
   const { hc, fmt, t } = useTheme();
   const { go } = useApp();
-  const glass = 'bg-white/10 backdrop-blur-md border border-white/15';
   const kpis = [
-    { id: 'paid', icon: CheckCircle2, label: tr('المدفوع'), value: fmt.money(pay.paid), onClick: () => go('payables') },
-    { id: 'owed', icon: Wallet, label: tr('علينا'), value: fmt.money(pay.payables), onClick: () => go('payables'), warn: pay.payables > 0 },
-    { id: 'prog', icon: ListChecks, label: tr('الإنجاز'), value: hasTasks ? `${fmt.num(prog.overall)}%` : '—', onClick: () => go('progress') },
+    { id: 'paid', label: tr('المدفوع'), value: fmt.money(pay.paid), onClick: () => go('payables') },
+    { id: 'owed', label: tr('علينا'), value: fmt.money(pay.payables), onClick: () => go('payables') },
+    { id: 'prog', label: tr('الإنجاز'), value: hasTasks ? `${fmt.num(prog.overall)}%` : '—', onClick: () => go('progress') },
   ];
   if (hc) {
     return (
@@ -3981,36 +3981,35 @@ function DashboardHero({ totals, pay, prog, hasTasks }) {
     );
   }
   const side = isEN() ? 'right' : 'left';
+  const gold = '#d9c19a';
   return (
-    <section className="relative overflow-hidden rounded-3xl shadow-2xl border border-white/10 text-white min-h-[34rem] sm:min-h-[30rem] lg:min-h-[28rem] flex flex-col justify-end -mx-1 sm:mx-0" aria-label={PROJECT.name}>
-      <div className="absolute inset-0 hidden lg:block" aria-hidden="true" style={{ background: 'linear-gradient(135deg, #020617 0%, #0f172a 50%, #172554 100%)' }} />
-      <div className="absolute inset-0 lg:start-auto lg:w-[60%]"><BgLayers position="center 30%" /></div>
-      <div className="absolute inset-0 lg:hidden" aria-hidden="true" style={{ background: 'linear-gradient(to top, rgba(2,6,23,0.97) 0%, rgba(2,6,23,0.80) 38%, rgba(2,6,23,0.25) 68%, rgba(2,6,23,0.10) 100%)' }} />
-      <div className="absolute inset-0 hidden lg:block" aria-hidden="true" style={{ background: `linear-gradient(to ${side}, #020617 0%, #020617 38%, rgba(2,6,23,0.75) 48%, rgba(2,6,23,0.15) 66%, rgba(2,6,23,0) 80%), linear-gradient(to top, rgba(2,6,23,0.6) 0%, rgba(2,6,23,0) 40%)` }} />
-      <div className={cx('absolute top-4 start-4 rounded-full px-3 py-1.5 text-xs font-extrabold flex items-center gap-1.5', glass)}>
-        <Sparkles size={14} className="text-amber-400" aria-hidden="true" />{greeting()}
-      </div>
-      <div className="relative p-5 sm:p-7 space-y-4" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.6)' }}>
-        <div>
-          <h1 className="text-3xl sm:text-4xl font-black leading-tight">{PROJECT.name}</h1>
-          <p className="text-sm text-slate-200 mt-1 flex items-center gap-1.5"><MapPin size={14} aria-hidden="true" />{PROJECT.location}</p>
+    <section className="relative overflow-hidden rounded-[1.75rem] border border-white/[0.08] text-white min-h-[32rem] sm:min-h-[28rem] lg:min-h-[26rem] flex flex-col justify-end shadow-[0_30px_60px_-30px_rgba(0,0,0,0.8)]" aria-label={PROJECT.name}>
+      <div className="absolute inset-0 hidden lg:block" aria-hidden="true" style={{ background: '#050a17' }} />
+      <div className="absolute inset-0 lg:start-auto lg:w-[60%]" style={{ filter: 'saturate(0.8) brightness(0.92)' }}><BgLayers position="center 30%" /></div>
+      <div className="absolute inset-0 lg:hidden" aria-hidden="true" style={{ background: 'linear-gradient(to top, rgba(5,10,23,0.98) 0%, rgba(5,10,23,0.86) 36%, rgba(5,10,23,0.35) 64%, rgba(5,10,23,0.15) 100%)' }} />
+      <div className="absolute inset-0 hidden lg:block" aria-hidden="true" style={{ background: `linear-gradient(to ${side}, #050a17 0%, #050a17 38%, rgba(5,10,23,0.7) 50%, rgba(5,10,23,0.1) 68%, rgba(5,10,23,0) 80%), linear-gradient(to top, rgba(5,10,23,0.55) 0%, rgba(5,10,23,0) 35%)` }} />
+      <div className="relative p-6 sm:p-8 space-y-6">
+        <div className="space-y-1.5">
+          <div className="text-[11px] font-semibold tracking-[0.18em] uppercase" style={{ color: gold }}>{PROJECT.location}</div>
+          <h1 className="text-[1.7rem] sm:text-3xl font-bold leading-tight">{PROJECT.name}</h1>
         </div>
         <div>
-          <div className="text-sm font-bold text-amber-400">{tr('صافي تكلفة الاستكمال')}</div>
-          <div className="text-4xl sm:text-5xl font-black tabular-nums mt-1" dir="ltr" style={{ textAlign: isEN() ? 'left' : 'right' }}><Money k={totals.net} /></div>
+          <div className="text-xs font-medium text-slate-300">{tr('صافي تكلفة الاستكمال')}</div>
+          <div className="text-[2.6rem] sm:text-5xl font-light tabular-nums tracking-tight mt-1" dir="ltr" style={{ textAlign: isEN() ? 'left' : 'right' }}><Money k={totals.net} /></div>
+          <div className="h-px w-16 mt-4" style={{ background: gold, opacity: 0.6 }} aria-hidden="true" />
         </div>
-        <div className="grid grid-cols-3 gap-2 max-w-2xl">
+        <div className="grid grid-cols-3 max-w-xl divide-x divide-white/10 rtl:divide-x-reverse">
           {kpis.map((x) => (
-            <button key={x.id} type="button" onClick={x.onClick} className={cx('rounded-2xl p-2.5 sm:p-3 text-start min-h-11 transition hover:bg-white/20', glass)} style={{ textShadow: 'none' }}>
-              <div className="text-[11px] sm:text-xs font-bold text-slate-200 flex items-center gap-1"><x.icon size={13} className={x.warn ? 'text-amber-400' : 'text-slate-300'} aria-hidden="true" />{x.label}</div>
-              <div className={cx('font-black tabular-nums text-sm sm:text-lg mt-0.5 truncate', x.warn && 'text-amber-300')}>{x.value}</div>
+            <button key={x.id} type="button" onClick={x.onClick} className="text-start px-3 first:ps-0 min-h-11 group">
+              <div className="text-[11px] text-slate-400 group-hover:text-slate-200 transition">{x.label}</div>
+              <div className="text-sm sm:text-base font-semibold tabular-nums mt-0.5 truncate text-slate-100">{x.value}</div>
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap gap-2" style={{ textShadow: 'none' }}>
-          <button type="button" onClick={() => go('entry')} className="min-h-12 px-5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black flex items-center gap-2 shadow-lg"><PlusCircle size={20} aria-hidden="true" />{tr('سجّل مصروف')}</button>
-          <button type="button" onClick={() => go('photos')} className={cx('min-h-12 px-4 rounded-2xl font-extrabold flex items-center gap-2 hover:bg-white/20', glass)}><Camera size={18} aria-hidden="true" />{tr('صور الموقع')}</button>
-          <button type="button" onClick={() => go('progress')} className={cx('min-h-12 px-4 rounded-2xl font-extrabold flex items-center gap-2 hover:bg-white/20', glass)}><ListChecks size={18} aria-hidden="true" />{tr('تقدم الأعمال')}</button>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <button type="button" onClick={() => go('entry')} className="min-h-11 px-5 rounded-full bg-white/95 hover:bg-white text-slate-900 text-sm font-bold flex items-center gap-2"><Plus size={16} aria-hidden="true" />{tr('سجّل مصروف')}</button>
+          <button type="button" onClick={() => go('photos')} className="min-h-11 text-sm font-medium text-slate-300 hover:text-white flex items-center gap-1.5"><Camera size={16} aria-hidden="true" />{tr('صور الموقع')}</button>
+          <button type="button" onClick={() => go('progress')} className="min-h-11 text-sm font-medium text-slate-300 hover:text-white flex items-center gap-1.5"><ListChecks size={16} aria-hidden="true" />{tr('تقدم الأعمال')}</button>
         </div>
       </div>
     </section>
@@ -4038,16 +4037,16 @@ function SmartInsights({ totals, pay, byPhase }) {
     return out.slice(0, 3);
   }, [data, pay, byPhase, totals, fmt]);
   if (!items.length) return null;
-  const tone = { warn: 'bg-amber-100 text-amber-800', bad: 'bg-red-100 text-red-700', info: 'bg-blue-100 text-blue-800' };
+  const tone = { warn: 'text-amber-700', bad: 'text-red-700', info: 'text-slate-500' };
   return (
     <Card className="space-y-2">
-      <h3 className="font-extrabold flex items-center gap-2"><Sparkles size={18} className="text-amber-500" aria-hidden="true" />{tr('ملاحظات ذكية')}</h3>
-      <ul className="divide-y divide-slate-200">
+      <h3 className="text-sm font-bold tracking-wide text-slate-500">{tr('ملاحظات ذكية')}</h3>
+      <ul className="divide-y divide-slate-100">
         {items.map((x) => (
           <li key={x.id}>
             <button type="button" onClick={() => go(x.go)} className="w-full min-h-12 py-2 flex items-center gap-3 text-start">
-              <span className={cx('w-9 h-9 rounded-xl flex items-center justify-center shrink-0', tone[x.tone])}><x.icon size={18} aria-hidden="true" /></span>
-              <span className="flex-1 min-w-0 text-sm font-bold">{x.text}</span>
+              <x.icon size={18} className={cx('shrink-0', tone[x.tone])} aria-hidden="true" />
+              <span className="flex-1 min-w-0 text-sm font-medium text-slate-800">{x.text}</span>
               <ChevronLeft size={18} className={cx('shrink-0 ltr:rotate-180', t.cardMuted)} aria-hidden="true" />
             </button>
           </li>
@@ -4089,7 +4088,7 @@ function DashboardPage() {
           </Card>
         </div>
       )}
-      <RecentPhotosCard />
+      <RecentPhotosCard hideEmpty />
       <button type="button" onClick={() => setShowMore((v) => !v)} aria-expanded={showMore}
         className={cx('w-full min-h-12 rounded-2xl font-extrabold flex items-center justify-center gap-2', t.btnSecondary)}>
         <BarChart3 size={18} aria-hidden="true" />{showMore ? tr('إخفاء التفاصيل والتحليلات') : tr('التفاصيل والتحليلات')}
@@ -6085,7 +6084,7 @@ export default function App() {
   setLanguage(lang);
   // صورة الخلفية — تفضيل للجهاز
   const [ownBg, setBgState] = useState(() => { try { return window.localStorage.getItem(BG_KEY) || null; } catch (e) { return null; } });
-  const [bgPick, setBgPickState] = useState(() => { try { return window.localStorage.getItem(BG_PICK_KEY) || 'auto'; } catch (e) { return 'auto'; } });
+  const [bgPick, setBgPickState] = useState(() => { try { return window.localStorage.getItem(BG_PICK_KEY) || 'night-front'; } catch (e) { return 'night-front'; } });
   const setBgPick = useCallback((v) => { setBgPickState(v); try { window.localStorage.setItem(BG_PICK_KEY, v); } catch (e) { /* تجاهل */ } }, []);
   const bgList = useMemo(() => {
     if (ownBg) return [ownBg];
