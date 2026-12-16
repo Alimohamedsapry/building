@@ -120,6 +120,7 @@ const EN = {
   "اختر: استرداد نقدي أو رصيد عند المورد": "Choose: cash refund or credit with supplier",
   "المستحقات": "Payables",
   "التكلفة المتوقعة": "Projected cost",
+  "الصورة الافتراضية صورة العمارة. لو اخترت صورة تانية بتتحفظ على الجهاز ده بس، وبتظهر في الرئيسية وخلف كل الصفحات": "The default is the building photo. If you pick another photo it is saved on this device only and shows on the dashboard and behind every page",
   "جاري تجهيز النسخة الاحتياطية…": "Preparing backup…",
   "جاري استعادة الصور…": "Restoring photos…",
   "تمت استعادة الصور": "Photos restored",
@@ -3667,6 +3668,8 @@ const compactEGP = (k, numerals) => {
 
 // --- الخلفية والرسمة (الوضع العادي فقط — الإضاءة العالية تفضل سادة للقراءة في الشمس) ---
 const BG_KEY = 'building-ledger-bg';
+// صورة العمارة الافتراضية (مع التطبيق، بتشتغل أوفلاين) — لو اخترت صورة بتاعتك بتاخد مكانها
+const DEFAULT_BG = './bg/building.jpg';
 const BLUEPRINT_BG = {
   backgroundColor: '#0b1220',
   backgroundImage: [
@@ -3686,8 +3689,8 @@ function PageBackdrop() {
     <div className="fixed inset-0 -z-10 pointer-events-none print:hidden" aria-hidden="true">
       {bgImage ? (
         <>
-          <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${bgImage})` }} />
-          <div className="absolute inset-0 bg-slate-950/85" />
+          <div className="absolute inset-0 bg-cover" style={{ backgroundImage: `url(${bgImage})`, backgroundPosition: 'center 30%' }} />
+          <div className="absolute inset-0" style={{ background: 'linear-gradient(to bottom, rgba(2,6,23,0.80) 0%, rgba(2,6,23,0.88) 45%, rgba(2,6,23,0.96) 100%)' }} />
         </>
       ) : (
         <>
@@ -3760,8 +3763,8 @@ function DashboardBanner({ action }) {
     <div className="relative overflow-hidden rounded-2xl shadow-xl border border-white/10 min-h-44 sm:min-h-52 text-white">
       {bgImage ? (
         <>
-          <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${bgImage})` }} aria-hidden="true" />
-          <div className="absolute inset-0 bg-slate-950/80 sm:hidden" aria-hidden="true" />
+          <div className="absolute inset-0 bg-cover" style={{ backgroundImage: `url(${bgImage})`, backgroundPosition: 'center 35%' }} aria-hidden="true" />
+          <div className="absolute inset-0 sm:hidden" style={{ background: 'linear-gradient(to bottom, rgba(2,6,23,0.30) 0%, rgba(2,6,23,0.62) 50%, rgba(2,6,23,0.88) 100%)' }} aria-hidden="true" />
           <div className="absolute inset-0 hidden sm:block" style={{ background: `linear-gradient(to ${dir}, rgba(2,6,23,0.92) 0%, rgba(2,6,23,0.82) 45%, rgba(2,6,23,0.25) 100%)` }} aria-hidden="true" />
         </>
       ) : (
@@ -3771,7 +3774,7 @@ function DashboardBanner({ action }) {
           <BuildingArt className="absolute bottom-0 end-0 h-40 sm:h-52 w-auto opacity-30 sm:opacity-100" />
         </>
       )}
-      <div className="relative p-5 sm:p-6 max-w-xl">
+      <div className="relative p-5 sm:p-6 max-w-xl" style={bgImage ? { textShadow: '0 1px 3px rgba(0,0,0,0.7)' } : undefined}>
         <div className="flex items-center gap-2 text-amber-400 text-sm font-extrabold"><Building2 size={18} aria-hidden="true" />{tr('لوحة التحكم')}</div>
         <h1 className="text-2xl sm:text-3xl font-black mt-1 leading-tight">{PROJECT.name}</h1>
         <p className="text-sm text-slate-200 mt-1">{PROJECT.location}</p>
@@ -3801,7 +3804,7 @@ function resizeImageFile(file, maxW = 1600, quality = 0.75) {
 }
 
 function BackgroundField() {
-  const { t, bgImage, setBgImage } = useTheme();
+  const { t, bgImage, ownBg, setBgImage } = useTheme();
   const [err, setErr] = useState(null);
   const inputRef = useRef(null);
   const onFile = async (e) => {
@@ -3816,14 +3819,14 @@ function BackgroundField() {
     } catch (x) { setErr(tr('تعذّرت قراءة الصورة')); }
   };
   return (
-    <Field label={tr('خلفية التطبيق (صورة عمارتك)')} hint={tr('الصورة بتتحفظ على الجهاز ده بس، وبتظهر في الرئيسية وخلف كل الصفحات')}>
+    <Field label={tr('خلفية التطبيق (صورة عمارتك)')} hint={tr('الصورة الافتراضية صورة العمارة. لو اخترت صورة تانية بتتحفظ على الجهاز ده بس، وبتظهر في الرئيسية وخلف كل الصفحات')}>
       <div className="flex items-center gap-3 flex-wrap">
         {bgImage
           ? <img src={bgImage} alt={tr('صورة الخلفية الحالية')} className="w-24 h-16 object-cover rounded-xl border-2 border-slate-300" />
           : <div className={cx('w-24 h-16 rounded-xl overflow-hidden flex items-end justify-center', t.inset)} style={{ background: 'linear-gradient(135deg, #0f172a, #1e3a8a)' }}><BuildingArt className="h-14 w-auto" /></div>}
         <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={onFile} />
-        <Btn icon={Upload} onClick={() => inputRef.current && inputRef.current.click()}>{bgImage ? tr('تغيير الصورة') : tr('اختيار صورة')}</Btn>
-        {bgImage && <Btn icon={Trash2} onClick={() => setBgImage(null)}>{tr('الرجوع للتصميم الافتراضي')}</Btn>}
+        <Btn icon={Upload} onClick={() => inputRef.current && inputRef.current.click()}>{ownBg ? tr('تغيير الصورة') : tr('اختيار صورة')}</Btn>
+        {ownBg && <Btn icon={Trash2} onClick={() => setBgImage(null)}>{tr('الرجوع للتصميم الافتراضي')}</Btn>}
       </div>
       {err && <p className={cx('text-sm font-bold mt-2', t.dangerText)}>{err}</p>}
     </Field>
@@ -5914,7 +5917,8 @@ export default function App() {
   const setLang = useCallback((v) => { setLangState(v); try { window.localStorage.setItem(LANG_KEY, v); } catch (e) { /* تجاهل */ } }, []);
   setLanguage(lang);
   // صورة الخلفية — تفضيل للجهاز
-  const [bgImage, setBgState] = useState(() => { try { return window.localStorage.getItem(BG_KEY) || null; } catch (e) { return null; } });
+  const [ownBg, setBgState] = useState(() => { try { return window.localStorage.getItem(BG_KEY) || null; } catch (e) { return null; } });
+  const bgImage = ownBg || DEFAULT_BG;
   const setBgImage = useCallback((v) => {
     try { if (v) window.localStorage.setItem(BG_KEY, v); else window.localStorage.removeItem(BG_KEY); } catch (e) { return false; }
     setBgState(v || null);
@@ -6030,7 +6034,7 @@ export default function App() {
     hc,
     lang,
     setLang,
-    bgImage,
+    bgImage, ownBg,
     setBgImage,
     t: hc ? TOKENS.hc : TOKENS.normal,
     sizes: hc ? NUM_SIZES.hc : NUM_SIZES.normal,
@@ -6040,7 +6044,7 @@ export default function App() {
       num: (v, d) => formatNumber(v, numerals, d ?? 3),
       date: (iso, o) => formatDate(iso, numerals, o),
     },
-  }), [hc, numerals, lang, setLang, bgImage, setBgImage]);
+  }), [hc, numerals, lang, setLang, bgImage, ownBg, setBgImage]);
   const t = theme.t;
 
   const go = useCallback((id) => { setPage(id); if (typeof window !== 'undefined') window.scrollTo({ top: 0 }); }, []);
