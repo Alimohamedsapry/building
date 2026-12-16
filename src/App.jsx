@@ -1162,6 +1162,9 @@ function mergeNumberWords(tokens) {
   tokens.forEach((t, i) => {
     const next = tokens[i + 1];
     if (t.kind === 'word' && ['الف', 'الاف'].includes(t.key) && next && /^(ال)?طوب/.test(next.key)) t.kind = 'kbrick';
+    // "سعر الف 2100" (من غير ال) = "سعر الألف 2100": علامة سعر وحدة مش رقم
+    const prev = tokens[i - 1];
+    if (t.kind === 'word' && t.key === 'الف' && prev && prev.kind === 'word' && [...PRICE_WORDS, 'كل'].includes(prev.key)) t.key = 'الالف';
   });
   // "بالفين" / "بمية" → ب + رقم
   const expanded = [];
@@ -1792,6 +1795,7 @@ function buildTestFixture(kind) {
 
 const PARSER_TESTS = [
   { name: 'طوب أحمر بسعر الألف', input: '30 ألف طوب أحمر سعر الألف 2100', expect: { quantity: 30, unit: 'ألف طوبة', unitPrice: 2100, total: 63000, category: 'materials', phase: 'P3' } },
+  { name: 'سعر الف من غير ال وأرقام عربية', input: '٣٠ الف طوبة سعر الف ٢١٠٠', expect: { quantity: 30, unit: 'ألف طوبة', unitPrice: 2100, total: 63000 } },
   { name: 'لفة سلك بوصف طول', input: 'لفة سلك 50 متر بـ 500 جنيه نثريات', expect: { total: 500, category: 'misc', quantity: 1, unit: 'لفة', notes: '50 متر' } },
   { name: 'دفعة مصنعية بلوك', input: 'دفعة مصنعية بناء بلوك وأعمدة السور 15000 جنيه', expect: { total: 15000, category: 'labor', phase: 'P3' } },
   { name: 'أرقام عربية وشكاير', input: '١٠ شكاير أسمنت بـ ٢٦٠ الشكارة', expect: { quantity: 10, unit: 'شكارة', unitPrice: 260, total: 2600, category: 'materials', phase: null, phaseUncertain: true, phaseSuggestions: ['P3', 'P4'] } },
@@ -1882,6 +1886,30 @@ const MIGRATION_TESTS = [
       settings: { baseline: DEFAULT_BASELINE },
     },
   },
+  {
+    // قيد جديد اتسجّل ودفعته اتعملت، والإعدادات على السحابة لسه نسخة 1 ← مايتعملوش دفعة ترحيل
+    name: 'قيد جديد ليه دفعة مايتكررش',
+    input: {
+      schemaVersion: 1,
+      parties: [{ id: 'p1', name: 'مصنع الطوب', kind: 'supplier' }],
+      entries: [{ id: 'a', type: 'expense', date: '2026-12-16', createdAt: 1, item: 'طوب', total: 6300000, unitPrice: 210000, quantity: 30, unit: 'ألف طوبة', category: 'materials', phase: 'P3', partyId: 'p1' }],
+      payments: [{ id: 'pm_x', partyId: 'p1', date: '2026-12-16', amount: 6300000, method: 'cash', entryId: 'a', kind: 'payment' }],
+      settings: { baseline: DEFAULT_BASELINE },
+    },
+  },
+  {
+    name: 'إصلاح دفعة ترحيل مكررة',
+    input: {
+      schemaVersion: 2,
+      parties: [{ id: 'p1', name: 'مصنع الطوب', kind: 'supplier' }],
+      entries: [{ id: 'a', type: 'expense', date: '2026-12-16', createdAt: 1, item: 'طوب', total: 6300000, unitPrice: 210000, quantity: 30, unit: 'ألف طوبة', category: 'materials', phase: 'P3', partyId: 'p1' }],
+      payments: [
+        { id: 'pm_x', partyId: 'p1', date: '2026-12-16', amount: 6300000, method: 'cash', entryId: 'a', kind: 'payment' },
+        { id: 'pm_m_a', partyId: 'p1', date: '2026-12-16', amount: 6300000, method: 'cash', entryId: 'a', kind: 'payment' },
+      ],
+      settings: { baseline: DEFAULT_BASELINE },
+    },
+  },
 ];
 function runMigrationTests() {
   return MIGRATION_TESTS.map((tc) => {
@@ -1958,12 +1986,14 @@ function migrate(input) {
      * دفعة لكل مصروف بقيمته، واسترداد نقدي لكل مرتجع/خصم، فكل الأرصدة صفر.
      * المعرّفات ثابتة (pm_m_/rf_m_) عشان الترحيل من جهازين ميكررش الدفعات. */
     const have = new Set(d.payments.map((x) => x.id));
+    // قيد اتسجّل بالنسخة الجديدة وليه دفعاته فعلاً — مايترحّلش تاني
+    const linked = new Set(d.payments.map((x) => `${x.kind || 'payment'}:${x.entryId}`));
     const byId = new Map(d.entries.map((e) => [e.id, e]));
     d.entries.forEach((e) => {
       if (!e || !e.id) return;
       const isExp = e.type === 'expense';
       const id = `${isExp ? 'pm_m_' : 'rf_m_'}${e.id}`;
-      if (have.has(id)) return;
+      if (have.has(id) || linked.has(`${isExp ? 'payment' : 'refund'}:${e.id}`)) return;
       d.payments.push({ id, partyId: entryPartyId(e, byId), date: e.date, createdAt: e.createdAt || 0, amount: Math.round(Number(e.total) || 0), method: 'cash', entryId: e.id, kind: isExp ? 'payment' : 'refund', note: '', isDemo: !!e.isDemo });
     });
     d.schemaVersion = 2;
@@ -1975,6 +2005,9 @@ function migrate(input) {
   if (!Array.isArray(d.settings.tasks)) d.settings.tasks = [];
   delete d.settings.schemaVersion;
   if (!Number.isFinite(Number(d.settings.projectionRate))) d.settings.projectionRate = 30;
+  // إصلاح: دفعة ترحيل (pm_m_/rf_m_) اتعملت بالغلط لقيد ليه دفعة عادية من نفس النوع ← تتشال
+  const own = new Set(d.payments.filter((x) => x && x.id && !/^(pm|rf)_m_/.test(x.id) && x.entryId).map((x) => `${x.kind || 'payment'}:${x.entryId}`));
+  d.payments = d.payments.filter((x) => !(x && /^(pm|rf)_m_/.test(x.id) && own.has(`${x.kind || 'payment'}:${x.entryId}`)));
   d.payments = d.payments.filter((x) => x && x.id).map((x) => ({ partyId: null, entryId: null, method: 'cash', kind: 'payment', note: '', isDemo: false, createdAt: 0, ...x, amount: Math.round(Number(x.amount) || 0) }));
   if (!Number.isInteger(d.settings.baseline)) d.settings.baseline = Math.round(Number(d.settings.baseline) || DEFAULT_BASELINE);
   d.entries = d.entries.map((e) => ({
@@ -5890,7 +5923,9 @@ export default function App() {
       const cloudVersion = Number(cloud.settings.schemaVersion) || 1;
       const next = migrate({ schemaVersion: cloudVersion, entries: cloud.entries, parties: cloud.parties, payments: cloud.payments, settings: cloud.settings });
       // حساب قديم (نسخة 1): نرفع دفعات الترحيل مرة واحدة — معرّفاتها ثابتة فمفيش تكرار لو جهازين رحّلوا مع بعض
-      if (cloudVersion < SCHEMA_VERSION && !lastMeta.fromCache) {
+      // أو بيانات اتصلّحت (دفعات ترحيل مكررة اتشالت) ← نكتب الفرق مرة واحدة
+      const repaired = (next.payments || []).length !== (cloud.payments || []).length;
+      if ((cloudVersion < SCHEMA_VERSION || repaired) && !lastMeta.fromCache) {
         writeCloudDiff(user.uid, { entries: cloud.entries, parties: cloud.parties, payments: cloud.payments, settings: cloud.settings }, next).catch((e) => setSync((s) => ({ ...s, error: e && e.code })));
       }
       dataRef.current = next;
